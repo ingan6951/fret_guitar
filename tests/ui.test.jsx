@@ -8,11 +8,9 @@ import GuideProvider from '../components/GuideProvider.jsx';
 import Shell from '../components/Shell.jsx';
 import ExplorePage from '../components/ExplorePage.jsx';
 import ProgressionPage from '../components/ProgressionPage.jsx';
-import RoomPage from '../components/RoomPage.jsx';
-import {makeChannel,resetBus,bus,authBus,db,signIn,serverRow,readRow,resetAuth} from './shims/supabase.js';
+import {authBus,db,signIn,serverRow,readRow,resetAuth} from './shims/supabase.js';
 import {SYNC_DELAY} from '../components/useCloudSync.js';
 import {META_KEY} from '../lib/cloud.js';
-import {epochNow} from '../lib/sync.js';
 import {CHORDS} from '../lib/chords.js';
 import {NOTE_SHARP,QUALITIES} from '../lib/fretlogic.js';
 import {STORAGE_KEY} from '../lib/settings.js';
@@ -20,7 +18,7 @@ import {STORAGE_KEY} from '../lib/settings.js';
 afterEach(()=>{ cleanup(); localStorage.clear(); });
 
 // 두 페이지를 한 상태 위에서 오가는 틀: 실제 앱처럼 상태(고른 칸 등)가 페이지를 옮겨도 유지된다
-const PAGES={explore:ExplorePage,prog:ProgressionPage,room:RoomPage};
+const PAGES={explore:ExplorePage,prog:ProgressionPage};
 let setPage;
 function App(){ const [p,sp]=useState('explore'); setPage=sp; const P=PAGES[p]; return <GuideProvider><Shell><P/></Shell></GuideProvider>; }
 function boot(saved,page='explore'){
@@ -255,7 +253,7 @@ test('코드 고쳐 쓰기·지우기: 창에서 코드를 고르면 불러와�
   t.click('slot','1.1'); t.click('del','');
   assert.deepEqual(chordNames(t)[1],['Am','Dm']);
   // 마디 비우기
-  openBar(t,2); t.click('bclear','');
+  openBar(t,2); t.click('bclear',''); t.click('dlgok','');
   assert.deepEqual(chordNames(t)[2],[]);
 });
 
@@ -285,7 +283,7 @@ test('멜로디: 마디 창에서 지판 음을 여러 개 더하고, 고르면 
   assert.equal(barsOf(t)[0].notes.length,8);
   assert.equal(barsOf(t)[0].notes[6].f,24,'24프렛 음도 넣는다');
   assert.equal(noteCell(t,0,0).disabled,true,'8개가 차면 더할 수 없다');
-  t.click('bclear','');
+  t.click('bclear',''); t.click('dlgok','');
   assert.deepEqual(melodyNames(t)[0],[]);
 });
 
@@ -331,12 +329,14 @@ test('마디 추가: 하단 + 로 8마디까지(두 줄), 저장·복원',()=>{
   assert.equal(second.querySelectorAll('.tgap').length,3);
 });
 
-test('전체 비우기: 빈 마디 4개로 돌아간다',()=>{
+test('전체 비우기: 팝업에서 취소하면 그대로, 확인하면 빈 마디 4개로 돌아간다',()=>{
   const t=boot(null,'prog');
   addFirst(t); setChord(t,0,'maj'); addFirst(t);
   t.click('pclose','');
   fireEvent.click(t.container.querySelector('button[data-k="padd"]'));
-  t.click('pclear','');
+  t.click('pclear',''); t.click('dlgcancel','');
+  assert.ok(chordNames(t).flat().length>0,'취소하면 그대로');
+  t.click('pclear',''); t.click('dlgok','');
   assert.equal(tabBars(t).length,4);
   assert.deepEqual(chordNames(t),[[],[],[],[]]);
 });
@@ -365,7 +365,7 @@ test('진행 페이지에서 아무렇게나 눌러도 칸 선택이 어긋나�
   let seed=777;
   const rnd=m=>{ seed=(seed*1103515245+12345)&0x7fffffff; return seed%m; };
   for(let i=0;i<400;i++){
-    const ks=['bar','slot','cadd','mnote','kind','del','bclear','padd','fadd','frep','nnote','nmove','pbar','pclose'];
+    const ks=['bar','slot','cadd','mnote','kind','del','bclear','padd','fadd','frep','nnote','nmove','pbar','pclose','dlgok','dlgcancel'];
     const list=[...t.container.querySelectorAll(ks.map(k=>`button[data-k="${k}"]`).join(','))].filter(b=>!b.disabled);
     fireEvent.click(list[rnd(list.length)]);
     const s=barsOf(t);
@@ -432,13 +432,19 @@ test('진행 제목·여러 진행: 제목 붙이기, 새 진행 만들기·전�
   assert.deepEqual(chordNames(t)[0],['Am']);
   t.click('pswitch','1');
   assert.deepEqual(chordNames(t)[0],['C']);
-  // 삭제: 내용이 있는 진행은 한 번 더 눌러야 지워진다
+  // 삭제: 팝업이 뜨고, 취소하면 그대로, 삭제를 누르면 지워진다
   t.click('pswitch','0');
   const del=()=>fireEvent.click(t.container.querySelector('button[data-k="plistdel"]'));
   del();
-  assert.equal(t.state().lists.length,2,'첫 클릭은 확인만');
-  assert.match(t.container.querySelector('button[data-k="plistdel"]').textContent,/정말 삭제/);
-  del();
+  assert.ok(t.container.querySelector('[role="alertdialog"]'),'확인 팝업');
+  assert.match(t.container.querySelector('#dlg-h').textContent,/Autumn Leaves/);
+  t.click('dlgcancel','');
+  assert.equal(t.container.querySelector('[role="alertdialog"]'),null);
+  assert.equal(t.state().lists.length,2,'취소하면 그대로');
+  del(); fireEvent.keyDown(document,{key:'Escape'});
+  assert.equal(t.container.querySelector('[role="alertdialog"]'),null,'Esc도 취소');
+  assert.equal(t.state().lists.length,2);
+  del(); t.click('dlgok','');
   assert.equal(t.state().lists.length,1);
   assert.equal(title().value,'후렴');
   assert.deepEqual(chordNames(t)[0],['C']);
@@ -449,14 +455,16 @@ test('진행 제목·여러 진행: 제목 붙이기, 새 진행 만들기·전�
   assert.equal(b.container.querySelector('input[data-k="ptitle"]').value,'후렴');
   // 마지막 진행을 지우면 빈 진행 하나가 남는다
   const del2=()=>fireEvent.click(b.container.querySelector('button[data-k="plistdel"]'));
-  del2(); del2();
+  del2(); b.click('dlgok','');
   assert.equal(b.state().lists.length,1);
   assert.equal(b.container.querySelector('input[data-k="ptitle"]').value,'진행 1');
   assert.deepEqual(chordNames(b),[[],[],[],[]]);
-  // 빈 진행은 확인 없이 바로 지워진다
+  // 빈 진행도 지우기 전에 묻는다
   fireEvent.click(b.container.querySelector('button[data-k="pnew"]'));
   assert.equal(b.state().lists.length,2);
   del2();
+  assert.equal(b.container.querySelector('#dlg-b'),null,'빈 진행이면 설명 줄이 없다');
+  b.click('dlgok','');
   assert.equal(b.state().lists.length,1);
 });
 
@@ -477,264 +485,31 @@ test('예전 저장값(마디마다 항목 하나)은 새 마디 형태로 옮�
   assert.equal(window.location.search,'');
 });
 
-// ----- 곡 빠르기·박자와 메트로놈 -----
-// jsdom에는 Web Audio가 없어서, 실제 시간을 따라가는 가짜 오디오 시계를 쓴다
-class FakeAudio{
-  constructor(){ this.t0=performance.now(); this.state='running'; this.destination={}; FakeAudio.clicks=0; }
-  get currentTime(){ return (performance.now()-this.t0)/1000; }
-  createOscillator(){ return {frequency:{},connect(){},start(){ FakeAudio.clicks++; },stop(){}}; }
-  createGain(){ return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}; }
-  close(){}
-}
 const wait=ms=>act(async()=>{ await new Promise(r=>setTimeout(r,ms)); });
+const ENV={NEXT_PUBLIC_SUPABASE_URL:'https://example.supabase.co',NEXT_PUBLIC_SUPABASE_ANON_KEY:'sb_publishable_test'};
 
-test('곡 빠르기·박자: −/+·직접 입력·박자 고르기가 곡마다 저장되고, 새 곡은 기본값이다',()=>{
-  const t=boot(null,'prog');
-  const bpmIn=()=>t.container.querySelector('input[data-k="bpm"]');
-  assert.equal(bpmIn().value,'90');
-  t.click('bpmstep','1'); t.click('bpmstep','1');
-  assert.equal(t.state().lists[0].bpm,92);
-  fireEvent.change(bpmIn(),{target:{value:'128'}});
-  assert.equal(t.state().lists[0].bpm,128);
-  fireEvent.change(bpmIn(),{target:{value:'5'}}); fireEvent.blur(bpmIn()); // 범위 밖은 최소값으로
-  assert.equal(t.state().lists[0].bpm,30); assert.equal(bpmIn().value,'30');
-  t.click('beats','3');
-  assert.equal(t.state().lists[0].beats,3);
-  assert.equal(t.container.querySelectorAll('.beatdots i').length,3);
-  t.click('pnew','');
-  assert.equal(bpmIn().value,'90','새 곡은 기본 빠르기');
-  assert.equal(t.state().lists[1].beats,4);
-  t.click('pswitch','0');
-  assert.equal(bpmIn().value,'30','곡을 바꾸면 그 곡의 빠르기');
-});
-
-test('메트로놈: 재생하면 박이 돌고 탭 악보에서 연주 중인 마디가 강조되며, 정지하면 멈춘다',async()=>{
-  window.AudioContext=FakeAudio;
-  try{
-    const t=boot(null,'prog');
-    addFirst(t); t.click('bar','1'); addFirst(t);           // 1·2마디에 코드 → 곡 길이 2마디
-    fireEvent.change(t.container.querySelector('input[data-k="bpm"]'),{target:{value:'240'}}); // 한 박 0.25초
-    t.click('beats','2');                                     // 한 마디 0.5초
-    t.click('pclose','');                                     // 창을 닫고 탭 악보를 보며 연주
-    t.click('mplay','');
-    assert.equal(t.btn('mplay','').getAttribute('aria-pressed'),'true');
-    await wait(400);
-    assert.ok(FakeAudio.clicks>=2,'클릭 소리를 예약한다');
-    assert.equal(t.container.querySelectorAll('.beatdots i.on').length,1,'지금 박 하나가 켜진다');
-    assert.equal(t.container.querySelectorAll('.tab .tbar.now').length,1);
-    await wait(1100);                                         // 두 마디를 넘기면 처음 마디로 돌아온다
-    const seen=t.container.querySelector('.tab .tbar.now');
-    assert.ok(seen,'계속 한 마디가 강조된다');
-    assert.match(seen.getAttribute('aria-label'),/^[12]마디/,'빈 3·4마디로는 가지 않는다');
-    t.click('mplay','');
-    assert.equal(t.btn('mplay','').getAttribute('aria-pressed'),'false');
-    const n=FakeAudio.clicks; await wait(300);
-    assert.equal(FakeAudio.clicks,n,'정지하면 더 예약하지 않는다');
-    assert.equal(t.container.querySelector('.tab .tbar.now'),null);
-  }finally{ delete window.AudioContext; }
-});
-
-test('Web Audio가 없는 브라우저: 메트로놈 버튼이 꺼지고 안내가 나온다',()=>{
-  const t=boot(null,'prog');
-  assert.equal(t.btn('mplay','').disabled,true);
-  assert.match(t.container.querySelector('.tempo').textContent,/소리를 낼 수 없어요/);
-});
-
-test('곡 공유 링크에 빠르기·박자가 담기고, 받은 쪽에서 같은 빠르기로 열린다',async()=>{
+test('메트로놈·합주 방은 없다: 진행 페이지에 빠르기 입력·재생 버튼·합주 방 링크가 없고, 공유 링크에도 빠르기가 안 담긴다',async()=>{
   let copied='';
   Object.defineProperty(navigator,'clipboard',{value:{writeText:async x=>{ copied=x; }},configurable:true});
   const t=boot(null,'prog');
   addFirst(t);
-  fireEvent.change(t.container.querySelector('input[data-k="bpm"]'),{target:{value:'132'}});
-  t.click('beats','3');
+  for(const sel of ['input[data-k="bpm"]','[data-k="room"]','.tempo','.mplay']) assert.equal(t.container.querySelector(sel),null,sel);
   await act(async()=>{ fireEvent.click(t.container.querySelector('button[data-k="pshare"]')); });
   const url=new URL(copied);
-  assert.equal(url.searchParams.get('bpm'),'132'); assert.equal(url.searchParams.get('ts'),'3');
+  assert.equal(url.searchParams.get('bpm'),null); assert.equal(url.searchParams.get('ts'),null);
+  // 빠르기가 들어 있는 예전 링크도 열리고, 그 값은 주소에서 지운다
   cleanup(); localStorage.clear();
-  window.history.pushState(null,'','/progression/'+url.search);
+  window.history.pushState(null,'','/progression/'+url.search+'&bpm=132&ts=3');
   const u=boot(null,'prog');
-  assert.equal(u.state().lists[0].bpm,132); assert.equal(u.state().lists[0].beats,3);
-  assert.equal(u.container.querySelector('input[data-k="bpm"]').value,'132');
-  assert.equal(window.location.search,'','빠르기 값도 주소에서 지운다');
-  // 빠르기가 없는 예전 링크는 기본 빠르기
-  cleanup(); localStorage.clear();
-  window.history.pushState(null,'','/progression/?p='+url.searchParams.get('p'));
-  const v=boot(null,'prog');
-  assert.equal(v.state().lists[0].bpm,90);
-});
-
-// ----- 합주 방 (Supabase 대신 tests/shims/supabase.js 의 버스) -----
-const ROOM_ENV={NEXT_PUBLIC_SUPABASE_URL:'https://example.supabase.co',NEXT_PUBLIC_SUPABASE_ANON_KEY:'sb_publishable_test'};
-const withRoom=async(fn)=>{
-  Object.assign(process.env,ROOM_ENV); window.AudioContext=FakeAudio; FakeAudio.clicks=0; resetBus();
-  try{ await fn(); }finally{
-    for(const k of Object.keys(ROOM_ENV)) delete process.env[k];
-    delete window.AudioContext; resetBus(); window.history.pushState(null,'','/');
-  }
-};
-const openRoomAt=async(id)=>{ window.history.pushState(null,'','/room/?id='+id); const t=boot(null,'room'); await wait(30); return t; };
-const sentBy=(event,from)=>bus.sent.filter(m=>m.event===event&&(!from||m.from===from));
-
-test('합주 방: 서버 설정이 없거나 방 링크가 잘못되면 안내만 보인다',async()=>{
-  window.history.pushState(null,'','/room/?id=abcdefgh');
-  let t=boot(null,'room'); await wait(10);
-  assert.match(t.container.textContent,/서버 설정\(Supabase\)이 없어/);
-  cleanup();
-  await withRoom(async()=>{
-    window.history.pushState(null,'','/room/?id=../../x');
-    t=boot(null,'room'); await wait(10);
-    assert.match(t.container.textContent,/방 링크가 올바르지 않아요/);
-  });
-  // 설정이 없으면 진행 페이지에 방 만들기 버튼도 없다
-  cleanup(); window.history.pushState(null,'','/progression/');
-  const p=boot(null,'prog');
-  assert.equal(p.container.querySelector('[data-k="room"]'),null);
-});
-
-test('합주 방 참여자: 방장 시계에 맞춰, 소리를 켠 뒤 방장이 재생하면 울리고 정지하면 멈춘다',async()=>{
-  await withRoom(async()=>{
-    const AHEAD=5000; // 방장 기기 시계가 5초 빠르다
-    const h=makeChannel('fretguide-room-guestroom1',{config:{presence:{key:'H'}}});
-    let grid={playing:false};
-    const sendState=()=>h.send({type:'broadcast',event:'state',payload:{v:epochNow()+AHEAD,song:{t:'가을 노래',bpm:240,ts:2},grid}});
-    h.on('broadcast',{event:'hello'},sendState);
-    h.on('broadcast',{event:'ping'},({payload:p})=>h.send({type:'broadcast',event:'pong',payload:{to:p.from,n:p.n,t0:p.t0,th:epochNow()+AHEAD}}));
-    h.subscribe(); h.track({me:'H',role:'host'});
-
-    const t=await openRoomAt('guestroom1');
-    assert.equal(t.container.querySelector('.badge').textContent,'참여자');
-    assert.match(t.container.querySelector('[data-k="song"]').textContent,/가을 노래.*240 BPM · 2\/4/);
-    await wait(1400); // 핑 8번
-    assert.match(t.container.querySelector('[data-k="clock"]').textContent,/시계 맞춤 ±\d+ms/);
-
-    // 소리를 켜기 전에는 방장이 재생해도 울리지 않는다
-    grid={playing:true,anchor:epochNow()+AHEAD+300,index:0,bpm:240,beats:2}; sendState();
-    await wait(600);
-    assert.equal(FakeAudio.clicks||0,0);
-    // 듣는 기기(스피커·유선)를 고르면 바로 참여해, 이미 진행 중인 박자 격자에 맞춰 울린다
-    // (시계 차이 5초를 반영하지 않으면 5초 동안 조용하다)
-    assert.equal(t.container.querySelector('button[data-k="gjoin"]'),null,'처음에는 참여 버튼 대신 듣는 기기를 묻는다');
-    fireEvent.click(t.container.querySelector('button[data-k="outwired"]'));
-    await wait(500);
-    assert.ok(FakeAudio.clicks>=1,'방장 격자에 맞춰 클릭');
-    assert.match(t.container.querySelector('.gstate').textContent,/재생 중/);
-    assert.equal(t.container.querySelectorAll('.guest .beatdots i').length,2);
-    // 방장 정지
-    grid={playing:false}; sendState(); await wait(50);
-    const n=FakeAudio.clicks; await wait(400);
-    assert.equal(FakeAudio.clicks,n,'정지 후에는 더 울리지 않는다');
-    assert.match(t.container.querySelector('.gstate').textContent,/방장이 재생하면/);
-    // 늦게 도착한 옛 상태(재생 중)는 무시한다
-    h.send({type:'broadcast',event:'state',payload:{v:1,song:{t:'옛',bpm:60,ts:4},grid:{playing:true,anchor:0,index:0,bpm:60,beats:4}}});
-    await wait(300);
-    assert.equal(FakeAudio.clicks,n);
-    h._leave();
-  });
-});
-
-test('합주 방 방장: 상태·시계 응답을 보내고, 재생·빠르기 변경·정지를 알린다',async()=>{
-  await withRoom(async()=>{
-    localStorage.setItem('fretguide.rooms',JSON.stringify(['hostroom1']));
-    const got=[];
-    const q=makeChannel('fretguide-room-hostroom1',{config:{presence:{key:'G'}}});
-    q.on('broadcast',{event:'state'},({payload})=>got.push(payload));
-    const pongs=[]; q.on('broadcast',{event:'pong'},({payload})=>pongs.push(payload));
-    q.subscribe(); q.track({me:'G',role:'guest'});
-
-    const t=await openRoomAt('hostroom1');
-    assert.equal(t.container.querySelector('.badge').textContent,'방장');
-    await wait(30);
-    q.send({type:'broadcast',event:'hello',payload:{from:'G'}});
-    q.send({type:'broadcast',event:'ping',payload:{from:'G',n:0,t0:123}});
-    await wait(30);
-    const last=()=>got[got.length-1];
-    assert.deepEqual(last().song,{t:'진행 1',bpm:90,ts:4});
-    assert.equal(last().grid.playing,false);
-    assert.equal(pongs.length,1); assert.equal(pongs[0].to,'G'); assert.equal(pongs[0].t0,123);
-    assert.ok(Math.abs(pongs[0].th-epochNow())<200,'방장 시계로 답한다');
-    assert.match(t.container.querySelector('.conn').textContent,/접속 2명/);
-
-    // 방장도 먼저 듣는 기기를 고른다 (그 전에는 재생 버튼이 없다)
-    assert.equal(t.container.querySelector('button[data-k="mplay"]'),null);
-    fireEvent.click(t.container.querySelector('button[data-k="outwired"]'));
-    // 재생: 1.5초 뒤 0번째 박
-    t.click('mplay',''); await wait(20);
-    const g1=last().grid;
-    assert.equal(g1.playing,true); assert.equal(g1.index,0); assert.equal(g1.bpm,90);
-    assert.ok(Math.abs(g1.anchor-(epochNow()+1500))<150,'시작 시각은 약 1.5초 뒤');
-    // 재생 중 빠르기 변경: 같은 격자의 뒤쪽 박부터 새 빠르기
-    t.click('bpmstep','1'); await wait(20);
-    const g2=last().grid;
-    assert.equal(g2.bpm,91); assert.equal(last().song.bpm,91);
-    assert.ok(g2.anchor>=g1.anchor,'앞당기지 않는다');
-    assert.ok(Math.abs(((g2.anchor-g1.anchor)/(60000/90))-g2.index)<1e-6,'원래 격자의 박 위');
-    // 정지
-    t.click('mplay',''); await wait(20);
-    assert.equal(last().grid.playing,false);
-    // 이 기기 이어폰 지연 보정은 기기에 저장된다
-    fireEvent.change(t.container.querySelector('input[data-k="lead"]'),{target:{value:'180'}});
-    assert.equal(localStorage.getItem('fretguide.lead'),'180');
-    assert.match(t.container.querySelector('.calib summary').textContent,/180ms/);
-    q._leave();
-  });
-});
-
-test('진행 페이지의 합주 방 만들기: 이 기기를 방장으로 기억하고 방으로 간다',async()=>{
-  await withRoom(async()=>{
-    window.history.pushState(null,'','/progression/');
-    const t=boot(null,'prog'); await wait(10);
-    const a=t.container.querySelector('a[data-k="room"]');
-    const m=/^\/room\/\?id=([a-z0-9]{10})$/.exec(a.getAttribute('href'));
-    assert.ok(m,`방 주소 ${a.getAttribute('href')}`);
-    a.addEventListener('click',e=>e.preventDefault()); // jsdom은 페이지 이동을 하지 않는다
-    fireEvent.click(a);
-    assert.deepEqual(JSON.parse(localStorage.getItem('fretguide.rooms')),[m[1]]);
-  });
-});
-
-test('듣는 기기 맞추기: 블루투스는 탭으로 지연을 재서 그 값으로 참여하고, 다음에 들어오면 묻지 않는다',async()=>{
-  await withRoom(async()=>{
-    const q=(s)=>t.container.querySelector(s);
-    let t=await openRoomAt('btroom01');
-    assert.match(q('.setup').textContent,/무엇으로 들으세요/);
-    // 블루투스 → 탭 측정 화면. 재는 동안 박 점(눈으로 보는 박)은 없다
-    fireEvent.click(q('button[data-k="outbt"]'));
-    assert.ok(q('button[data-k="caltap"]'));
-    assert.equal(q('.beatdots'),null,'재는 동안 박을 눈으로 보여 주지 않는다');
-    // 취소하면 다시 고르기로
-    fireEvent.click(q('button[data-k="calstop"]'));
-    assert.ok(q('button[data-k="outbt"]'));
-    // 다시 재기: 들리는 박(1번 박부터 600ms마다)보다 180ms 늦게 8번 누른다
-    fireEvent.click(q('button[data-k="outbt"]'));
-    const t0=performance.now();
-    for(let k=1;k<=8;k++){
-      const at=600+k*600+180-(performance.now()-t0);
-      if(at>0) await wait(at);
-      fireEvent.pointerDown(q('button[data-k="caltap"]'));
-    }
-    const ms=Number(q('[data-k="calms"]').textContent.replace('ms',''));
-    assert.ok(Math.abs(ms-180)<=40,`잰 지연 ${ms}ms`);
-    fireEvent.click(q('button[data-k="outok"]'));
-    assert.ok(q('.gstate'),'그 값으로 바로 참여');
-    assert.equal(JSON.parse(localStorage.getItem('fretguide.output')),'bt');
-    assert.equal(Number(localStorage.getItem('fretguide.lead')),ms);
-    assert.match(q('.calib summary').textContent,/블루투스.*\d+ms/);
-    // 다음에 들어오면 묻지 않고 참여 버튼이 바로 나온다
-    cleanup(); t=await openRoomAt('btroom01');
-    assert.equal(q('.setup'),null);
-    assert.ok(q('button[data-k="gjoin"]'));
-    // 듣는 기기 다시 고르기
-    fireEvent.click(q('button[data-k="outreset"]'));
-    assert.ok(q('.setup'));
-    assert.equal(localStorage.getItem('fretguide.output'),null);
-  });
+  assert.equal(u.state().lists.length,1); assert.equal(u.state().lists[0].bpm,undefined);
+  assert.equal(window.location.search,'');
 });
 
 // ----- 로그인·기기 사이 동기화 (Supabase 대신 tests/shims/supabase.js 의 auth·테이블) -----
 const withCloud=async(fn)=>{
-  Object.assign(process.env,ROOM_ENV); resetAuth();
+  Object.assign(process.env,ENV); resetAuth();
   try{ await fn(); }finally{
-    for(const k of Object.keys(ROOM_ENV)) delete process.env[k];
+    for(const k of Object.keys(ENV)) delete process.env[k];
     resetAuth(); window.history.pushState(null,'','/');
   }
 };
@@ -742,7 +517,7 @@ const acct=t=>t.container.querySelector('.acct');
 const gate=t=>t.container.querySelector('.gate');
 // Google에서 돌아온 것처럼: 로그인된 상태가 되고 로그인 상태 변화가 앱에 전해진다
 const backFromGoogle=async(email='me@example.com')=>{ await act(async()=>{ signIn(email); }); await wait(30); };
-const song=(title,chord)=>({title,bars:[{chords:chord?[chord]:[],notes:[]},{chords:[],notes:[]},{chords:[],notes:[]},{chords:[],notes:[]}],bpm:90,beats:4});
+const song=(title,chord)=>({title,bars:[{chords:chord?[chord]:[],notes:[]},{chords:[],notes:[]},{chords:[],notes:[]},{chords:[],notes:[]}]});
 const AM={root:9,q:'min',frets:[null,0,2,2,1,0]},C={root:0,q:'maj',frets:[null,3,2,0,1,0]};
 const titles=t=>t.state().lists.map(l=>l.title);
 
@@ -768,11 +543,7 @@ test('들어올 때 로그인 권하기: Google로 로그인하거나 건너뛸 
     t=boot(); await wait(10);
     assert.equal(gate(t),null,'건너뛴 기기에서는 다시 묻지 않는다');
     cleanup(); localStorage.clear();
-    // 합주 방 링크로 들어오면 묻지 않는다
-    window.history.pushState(null,'','/room/?id=abcdefghij');
-    t=boot(); await wait(10);
-    assert.equal(gate(t),null);
-    cleanup(); window.history.pushState(null,'','/');
+    cleanup(); localStorage.clear();
     // Google 로그인을 시작하지 못하면 안내가 나온다
     authBus.oauthFail=true;
     t=boot(); await wait(10);
@@ -861,7 +632,8 @@ test('로그아웃: 이 기기의 내용은 그대로 두고 동기화 기록만
     serverRow('user_settings',uid,{lists:[song('A',AM)]});
     const t=boot(); await wait(30);
     assert.ok(localStorage.getItem(META_KEY));
-    fireEvent.click(t.container.querySelector('button[data-k="logout"]')); await wait(10);
+    fireEvent.click(t.container.querySelector('button[data-k="logout"]'));
+    fireEvent.click(t.container.querySelector('button[data-k="dlgok"]')); await wait(10);
     assert.equal(authBus.session,null);
     assert.equal(localStorage.getItem(META_KEY),null);
     assert.deepEqual(titles(t),['A']);

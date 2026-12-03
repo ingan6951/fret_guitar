@@ -1,7 +1,6 @@
 'use client';
 // 들어올 때 로그인 권하기: 서버 설정이 있고, 로그인하지 않았고, 이 기기에서 건너뛴 적이 없으면 앱 위에 띄운다.
 // `로그인 없이 쓰기`를 누르면 이 기기에서는 다시 띄우지 않는다(⚙ 보기 설정에서 언제든 로그인할 수 있다).
-// 합주 방 링크로 들어온 사람은 바로 방에 들어가야 하므로 /room 에서는 띄우지 않는다.
 import {useEffect,useState} from 'react';
 import {useGuide} from './GuideProvider.jsx';
 import {GoogleButton} from './AccountBox.jsx';
@@ -23,7 +22,7 @@ export default function LoginGate(){
     let s=false; try{ s=localStorage.getItem(SKIP_KEY)==='1'; }catch(e){}
     const err=oauthError();
     if(err){ setMsg('로그인하지 못했어요: '+err); s=false; }
-    setSkipped(s||window.location.pathname.startsWith('/room'));
+    setSkipped(s);
   },[]);
   if(!cloud||!cloud.configured||!cloud.checked||cloud.user||skipped) return null;
   const skip=()=>{ try{ localStorage.setItem(SKIP_KEY,'1'); }catch(e){} setSkipped(true); };

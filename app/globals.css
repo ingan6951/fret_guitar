@@ -201,77 +201,7 @@ h1,h2,p{margin:0}
 
 /* 연주용 보기: 크게, 한눈에 */
 
-/* ===== 메트로놈 줄 (곡의 빠르기·박자) ===== */
-.tempo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px}
-.tempo.stick{position:sticky;top:0;z-index:20;box-shadow:0 6px 18px rgba(0,0,0,.45)}
-.mplay{min-height:44px;min-width:128px;padding:0 16px;border:1px solid var(--brass);border-radius:999px;background:var(--brass);color:var(--ink);font-weight:800;font-size:15px}
-.mplay.on{background:transparent;color:var(--brass)}
-.mplay:disabled{opacity:.35;cursor:not-allowed}
-.mplay:focus-visible{outline:2px solid var(--ivory);outline-offset:2px}
-.bpmbox{display:flex;align-items:center;gap:4px}
 .chip.step{width:44px;padding:0;font-size:20px}
-.bpmval{display:flex;align-items:baseline;gap:4px;padding:0 4px}
-.bpmval input{width:3.4ch;padding:4px 0;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ivory);font-family:var(--display);font-weight:800;font-size:24px;text-align:center;font-variant-numeric:tabular-nums}
-.bpmval input:focus-visible{outline:none;border-bottom-color:var(--brass)}
-.bpmval span{font-size:11px;color:var(--steel);font-weight:700}
-.beatsel{width:auto;min-width:78px}
-.beatdots{display:flex;gap:6px;align-items:center;margin-left:auto;padding:0 4px}
-.beatdots i{width:12px;height:12px;border-radius:50%;background:var(--line)}
-.beatdots i.one{width:14px;height:14px}
-.beatdots i.on{background:var(--ivory)}
-.beatdots i.one.on{background:var(--brass)}
-.tempo .count{flex:1 1 100%}
-/* 지금 연주 중인 마디 */
-@media (max-width:719px){ .beatdots{margin-left:0;flex:1 1 100%;justify-content:center} }
-
-/* ===== 합주 방 ===== */
-.chip.roomgo{border-color:var(--brass);color:var(--brass)}
-.roomtop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.roomtop h2{font-family:var(--display);font-size:18px;color:var(--ivory);font-weight:800;margin-right:auto}
-.badge{font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--steel)}
-.badge.host{background:var(--brass);border-color:var(--brass);color:var(--ink)}
-.conn{font-size:12px;color:var(--steel)}
-.conn.ok::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#5fd38a;margin-right:6px;vertical-align:0}
-.songline{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
-.songline b{font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.01em}
-.songline span{color:var(--steel);font-size:15px;font-weight:700}
-.guest{justify-items:center;text-align:center;padding:20px 12px;gap:14px}
-.guest .beatdots{margin:0;justify-content:center}
-.guest .beatdots i{width:18px;height:18px}
-.guest .beatdots i.one{width:22px;height:22px}
-.gstate{font-size:16px;font-weight:700}
-.mplay.big{min-height:64px;min-width:min(100%,320px);font-size:18px}
-.calib>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
-.calib>summary b{color:var(--brass)}
-.leadrow{display:flex;align-items:center;gap:12px}
-.leadrow input{flex:1;accent-color:var(--brass);min-height:44px}
-.leadrow span{min-width:56px;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
-.calrow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
-.tapcal{flex:1 1 220px;min-height:96px;border:2px solid var(--brass);border-radius:12px;background:rgba(233,162,59,.12);color:var(--ivory);font-size:16px;font-weight:800;touch-action:manipulation;user-select:none}
-.tapcal small{display:block;color:var(--steel);font-size:13px;margin-top:4px}
-.tapcal:active{background:rgba(233,162,59,.3)}
-.roomerr{gap:12px}
-.roomerr .chip{justify-self:start;text-decoration:none}
-.chip.roomgo{text-decoration:none}
-
-/* ===== 듣는 기기 맞추기 (방에 들어오면 먼저) ===== */
-.setup{gap:12px;padding:16px 14px}
-.setuph{font-family:var(--display);font-size:20px!important;font-weight:800;color:var(--ivory)!important}
-.outs{display:grid;gap:10px}
-.outbtn{display:grid;gap:4px;justify-items:start;text-align:left;min-height:72px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--ebony);color:var(--ivory)}
-.outbtn b{font-size:17px}
-.outbtn small{font-size:13px;color:var(--steel)}
-.outbtn:hover{border-color:var(--steel)}
-.outbtn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
-.calres{display:grid;gap:10px}
-.calres p{font-size:15px}
-.calres b{font-family:var(--display);font-size:28px;color:var(--brass);margin-left:6px}
-.warn{color:var(--danger);font-size:13px!important}
-.outs2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-@media (min-width:720px){ .outs{grid-template-columns:1fr 1fr} }
-.setup .tapcal{min-height:160px;font-size:17px}
-.setup .calrow{flex-direction:column}
-.setup .calrow .chip{align-self:center}
 
 /* 보기 설정 안의 로그인·동기화 칸 */
 .acct{display:grid;gap:6px;width:min(280px,calc(100vw - 48px));padding-top:8px;border-top:1px solid var(--line)}
@@ -301,9 +231,7 @@ h1,h2,p{margin:0}
 .tbar:hover{background:rgba(239,230,210,.05)}
 .tbar:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
 .tbar.picked{background:rgba(239,230,210,.09);box-shadow:inset 0 0 0 1px var(--ivory)}
-.tbar.now{background:rgba(233,162,59,.14);box-shadow:inset 0 0 0 2px var(--brass)}
 .tnum{position:absolute;left:4px;top:3px;font-size:10.5px;font-weight:700;color:var(--steel)}
-.tbar.now .tnum{color:var(--brass)}
 .tcols{position:relative;z-index:1;display:flex;justify-content:space-around;gap:4px;height:100%}
 .tcol{display:grid;grid-template-rows:var(--th) repeat(6,var(--ts));justify-items:center;min-width:26px}
 .tchord{align-self:end;padding-bottom:2px;font-size:12.5px;font-weight:700;white-space:nowrap;color:var(--ivory)}
@@ -312,7 +240,6 @@ h1,h2,p{margin:0}
 .tcell i{font-style:normal;font-family:var(--display);font-size:13px;font-weight:800;padding:0 2px;background:var(--ebony);border-radius:3px;min-width:12px;text-align:center}
 .tcol.n .tcell i{color:var(--brass)}
 .tbar.picked .tcell i{background:#1f1f1e}
-.tbar.now .tcell i{background:#2a2218}
 .tplus{position:absolute;inset:var(--th) 0 0;display:grid;place-items:center;font-size:18px;color:var(--steel);opacity:.45}
 @media (min-width:720px){ .tab{--ts:18px} .tcell i{font-size:14px} .tchord{font-size:13.5px} }
 
@@ -346,3 +273,12 @@ h1,h2,p{margin:0}
 .chip.google.big{min-height:50px;font-size:15px}
 .chip.google:disabled{opacity:.6;cursor:default}
 .gateskip{background:transparent}
+
+/* 확인 팝업 (components/ConfirmDialog.jsx) */
+.dlg{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;background:rgba(13,14,16,.78);backdrop-filter:blur(3px)}
+.dlgbox{width:min(340px,100%);display:grid;gap:10px;padding:20px 18px 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 48px rgba(0,0,0,.6)}
+.dlgbox h2{margin:0;font-family:var(--display);font-weight:800;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+.dlgbox p{margin:0;font-size:14px;line-height:1.5;color:var(--steel)}
+.dlgrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.chip.go{background:var(--brass);border-color:var(--brass);color:var(--ink)}
+.dlgrow .chip.danger{background:#c9473b;border-color:#c9473b;color:#fff}

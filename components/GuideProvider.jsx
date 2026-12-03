@@ -1,9 +1,10 @@
 'use client';
 // 모든 페이지가 같이 쓰는 상태: 코드 조건, 진행 목록, 진행에서 고른 칸. 설정은 브라우저에 저장하고, 로그인하면 서버에도 맞춰 둔다.
-import {createContext,useContext,useEffect,useMemo,useState} from 'react';
+import {createContext,useCallback,useContext,useEffect,useMemo,useState} from 'react';
 import {NOTE_SHARP,NOTE_FLAT,QUALITIES,hasChord,voicingFromFrets,fretsOf,pcOfNote,handPos,moveCost} from '../lib/fretlogic.js';
 import useCloudSync from './useCloudSync.js';
-import {DEFAULT,MIN_BARS,MAX_PROG,MAX_LISTS,MAX_NOTES,MAX_CHORDS,newBar,newList,cleanTitle,cleanBpm,cleanBeats,loadState,saveState,encodeBars,decodeBars,barIsEmpty} from '../lib/settings.js';
+import ConfirmDialog from './ConfirmDialog.jsx';
+import {DEFAULT,MIN_BARS,MAX_PROG,MAX_LISTS,MAX_NOTES,MAX_CHORDS,newBar,newList,cleanTitle,loadState,saveState,encodeBars,decodeBars,barIsEmpty} from '../lib/settings.js';
 
 const Ctx=createContext(null);
 export const useGuide=()=>useContext(Ctx);
@@ -19,7 +20,7 @@ export default function GuideProvider({children}){
   const [state,setState]=useState(DEFAULT);
   const [ready,setReady]=useState(false);
   const [selRaw,setSel]=useState(START);
-  const [confirmDel,setConfirmDel]=useState(false);
+  const [dialog,setDialog]=useState(null); // 확인 팝업 {title,body,ok,run}
   const [shareNote,setShareNote]=useState('');
   const [shareUrl,setShareUrl]=useState('');
 
@@ -32,7 +33,7 @@ export default function GuideProvider({children}){
         const base=s||DEFAULT,title=cleanTitle(url.searchParams.get('t'))||'공유받은 진행';
         const onlyEmpty=base.lists.length===1&&base.lists[0].bars.every(barIsEmpty);
         const lists=onlyEmpty?[]:base.lists.length>=MAX_LISTS?base.lists.slice(0,MAX_LISTS-1):base.lists;
-        s={...base,lists:[...lists,{title,bars:shared,bpm:cleanBpm(url.searchParams.get('bpm')),beats:cleanBeats(url.searchParams.get('ts'))}],cur:lists.length};
+        s={...base,lists:[...lists,{title,bars:shared}],cur:lists.length};
         for(const k of ['p','t','bpm','ts']) url.searchParams.delete(k);
         window.history.replaceState(null,'',url.pathname+url.search+url.hash);
       }
@@ -54,8 +55,6 @@ export default function GuideProvider({children}){
       case 'acc': return {...s,flat:v==='flat'};
       case 'pclear': return withBars(s,()=>Array.from({length:MIN_BARS},()=>newBar()));
       case 'ptitle': return {...s,lists:s.lists.map((l,i)=>i===s.cur?{...l,title:cleanTitle(v)}:l)};
-      case 'pbpm': return {...s,lists:s.lists.map((l,i)=>i===s.cur?{...l,bpm:cleanBpm(v)}:l)};
-      case 'pbeats': return {...s,lists:s.lists.map((l,i)=>i===s.cur?{...l,beats:cleanBeats(v)}:l)};
       case 'pswitch': { const i=Number(v); return i>=0&&i<s.lists.length?{...s,cur:i}:s; }
       case 'pnew': return s.lists.length>=MAX_LISTS?s:{...s,lists:[...s.lists,newList(`진행 ${s.lists.length+1}`)],cur:s.lists.length};
       case 'plistdel': {
@@ -103,7 +102,7 @@ export default function GuideProvider({children}){
   const noteTotal=bars.reduce((t,b)=>t+b.notes.length,0);
 
   // ----- 진행 편집 -----
-  const resetView=()=>{ setSel(START); setConfirmDel(false); };
+  const resetView=()=>{ setSel(START); };
   const selectBar=bar=>setSel(s=>({bar,kind:s.kind,i:-1}));
   const selectChord=(bar,i)=>{
     setSel({bar,kind:'c',i});
@@ -113,8 +112,11 @@ export default function GuideProvider({children}){
   const selectNote=(bar,i)=>setSel({bar,kind:'n',i});
   const setKind=kind=>setSel(s=>({bar:s.bar,kind,i:-1}));
   const addBar=()=>{ if(bars.length>=MAX_PROG) return; setState(s=>barsOf(s).length>=MAX_PROG?s:withBars(s,b=>[...b,newBar()])); setSel(s=>({bar:bars.length,kind:s.kind,i:-1})); };
-  const clearBar=()=>{ setState(s=>editBar(s,sel.bar,()=>newBar())); setSel(s=>({...s,i:-1})); };
-  const clearAll=()=>{ pick('pclear',''); setSel(START); };
+  const ask=useCallback(d=>setDialog(d),[]);
+  const closeDialog=useCallback(()=>setDialog(null),[]);
+  const okDialog=()=>{ const d=dialog; setDialog(null); if(d&&d.run) d.run(); };
+  const clearBar=()=>ask({title:`${sel.bar+1}마디를 비울까요?`,body:'이 마디의 코드와 멜로디가 모두 지워져요.',ok:'비우기',run:()=>{ setState(s=>editBar(s,sel.bar,()=>newBar())); setSel(s=>({...s,i:-1})); }});
+  const clearAll=()=>ask({title:'전체를 비울까요?',body:'이 진행의 모든 마디가 빈 마디로 돌아가요.',ok:'전체 비우기',run:()=>{ pick('pclear',''); setSel(START); }});
   // 코드: 코드를 고른 상태면 그 코드를 바꾸고, 아니면 고른 마디 끝에 더한다. 마디를 직접 고르기 전에는 계속 같은 마디에 더해진다.
   const putForm=res=>{
     if(sel.kind!=='c') return;
@@ -147,16 +149,14 @@ export default function GuideProvider({children}){
   const switchList=v=>{ pick('pswitch',v); resetView(); };
   const newProg=()=>{ pick('pnew',''); resetView(); };
   const deleteProg=()=>{
-    if(!confirmDel&&bars.some(b=>!barIsEmpty(b))){ setConfirmDel(true); setTimeout(()=>setConfirmDel(false),3000); return; }
-    pick('plistdel',''); resetView();
+    const name=lists[cur].title||`진행 ${cur+1}`;
+    ask({title:`'${name}' 진행을 삭제할까요?`,body:bars.some(b=>!barIsEmpty(b))?'적어 둔 코드와 멜로디도 함께 사라져요.':'',ok:'삭제',run:()=>{ pick('plistdel',''); resetView(); }});
   };
   const shareProg=async()=>{
     try{
       const url=new URL(window.location.href); url.pathname='/progression/'; url.search=''; url.hash='';
       url.searchParams.set('p',encodeBars(bars));
       if(lists[cur].title) url.searchParams.set('t',lists[cur].title);
-      url.searchParams.set('bpm',String(lists[cur].bpm));
-      url.searchParams.set('ts',String(lists[cur].beats));
       const text=url.toString();
       try{ await navigator.clipboard.writeText(text); setShareUrl(''); setShareNote('복사됨'); }
       catch(e){ setShareUrl(text); setShareNote('아래 주소를 복사하세요'); }
@@ -164,10 +164,9 @@ export default function GuideProvider({children}){
     }catch(e){ setShareNote(''); }
   };
 
-  const {bpm,beats}=lists[cur];
-  const value={state,pick,root,qid,n,label,flat,lists,cur,bars,bpm,beats,nm,q,sym:nm[root]+q.suffix,chordName,noteName,noteWhere,
+  const value={state,pick,root,qid,n,label,flat,lists,cur,bars,nm,q,sym:nm[root]+q.suffix,chordName,noteName,noteWhere,
     sel,selBar,selChord,selNote,chordSlots,filledSlots,moved,gap,prev,next,noteTotal,moveCost,
     selectBar,selectChord,selectNote,setKind,addBar,clearBar,clearAll,putForm,putNote,moveNote,delSel,
-    switchList,newProg,deleteProg,confirmDel,shareProg,shareNote,shareUrl,cloud};
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+    switchList,newProg,deleteProg,ask,shareProg,shareNote,shareUrl,cloud};
+  return <Ctx.Provider value={value}>{children}{dialog&&<ConfirmDialog title={dialog.title} body={dialog.body} ok={dialog.ok} danger={dialog.danger!==false} onOk={okDialog} onCancel={closeDialog}/>}</Ctx.Provider>;
 }

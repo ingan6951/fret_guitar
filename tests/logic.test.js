@@ -153,65 +153,13 @@ console.log('모든 검사 통과');
   console.log('진행 데이터·링크 검사 통과');
 }
 
-// 곡 빠르기·박자와 메트로놈 박자 격자 (합주: 늦게 시작한 사람도 같은 박에 맞아야 한다)
+// 메트로놈이 없어진 뒤: 예전 저장값의 빠르기·박자는 읽어도 남기지 않는다
 {
   const S=await import('../lib/settings.js');
-  const M=await import('../lib/metronome.js');
-  A.equal(S.cleanBpm(120),120); A.equal(S.cleanBpm('96'),96); A.equal(S.cleanBpm(10),S.MIN_BPM); A.equal(S.cleanBpm(999),S.MAX_BPM);
-  A.equal(S.cleanBpm('abc'),S.DEFAULT_BPM); A.equal(S.cleanBpm(undefined),S.DEFAULT_BPM); A.equal(S.cleanBpm(100.6),101);
-  A.equal(S.cleanBeats('3'),3); A.equal(S.cleanBeats(9),S.DEFAULT_BEATS); A.equal(S.cleanBeats(null),S.DEFAULT_BEATS);
-  // 예전 저장값(빠르기 없음)은 기본 빠르기로, 잘못된 값은 범위 안으로
-  const s=S.sanitize({lists:[{title:'a',bars:[]},{title:'b',bars:[],bpm:140,beats:3},{title:'c',bars:[],bpm:'x',beats:11}]});
-  A.deepEqual(s.lists.map(l=>[l.bpm,l.beats]),[[S.DEFAULT_BPM,S.DEFAULT_BEATS],[140,3],[S.DEFAULT_BPM,S.DEFAULT_BEATS]]);
-  A.equal(S.sanitize({prog:[]}).lists[0].bpm,S.DEFAULT_BPM);
-  A.deepEqual(S.newList('x').bpm,S.DEFAULT_BPM);
-  // 박자 격자: 120BPM이면 0.5초마다. 시작 전이면 0번째 박, 지난 뒤면 다음 박
-  A.deepEqual(M.firstBeat(10,9,120),{index:0,time:10});
-  A.deepEqual(M.firstBeat(10,10,120),{index:0,time:10});
-  A.deepEqual(M.firstBeat(10,10.1,120),{index:1,time:10.5});
-  A.deepEqual(M.firstBeat(10,11.5,120),{index:3,time:11.5},'박 위에 정확히 있으면 그 박');
-  const f=M.firstBeat(0,123.456,97); A.ok(f.time>=123.456&&f.time-123.456<60/97+1e-9,'늦게 들어와도 한 박 안에 맞춘다');
-  A.ok(Math.abs((f.time/(60/97))-f.index)<1e-6,'격자 위의 시각');
-  A.deepEqual(M.beatPos(0,4),{beat:0,bar:0}); A.deepEqual(M.beatPos(7,4),{beat:3,bar:1}); A.deepEqual(M.beatPos(9,3),{beat:0,bar:3});
-  console.log('곡 빠르기·메트로놈 박자 검사 통과');
-}
-
-// 합주 방: 시계 차이 추정과 박자 격자 이어 가기
-{
-  const Y=await import('../lib/sync.js');
-  // 방장 시계가 5000ms 빠르고, 가는 길 20ms·오는 길 20ms면 차이를 정확히 잰다
-  A.deepEqual(Y.pingSample(1000,6020,1040),{rtt:40,offset:5000});
-  // 왕복이 긴(한쪽만 막힌) 샘플은 버리고 짧은 것들의 중앙값을 쓴다
-  const ss=[Y.pingSample(0,5020,40),Y.pingSample(100,5130,160),Y.pingSample(200,5400,800),Y.pingSample(300,5321,342),Y.pingSample(400,5600,1300),Y.pingSample(500,5519,540)];
-  const est=Y.estimateOffset(ss);
-  A.ok(Math.abs(est.offset-5000)<=2,`차이 추정 ${est.offset}`); A.equal(est.err,20);
-  A.equal(Y.estimateOffset([]),null); A.equal(Y.estimateOffset([{rtt:NaN,offset:1}]),null);
-  // 120BPM(500ms)으로 1000ms에 0번째 박 → 2100ms 이후 첫 박은 2500ms(4번째), 빠르기만 바꾸면 번호를 이어 간다
-  const g={playing:true,anchor:1000,index:0,bpm:120,beats:4};
-  A.deepEqual(Y.retime(g,2100,{bpm:100,beats:4}),{playing:true,anchor:2500,index:3,bpm:100,beats:4});
-  A.deepEqual(Y.retime(g,2500,{bpm:100,beats:4}).anchor,2500,'박 위에 정확히 있으면 그 박');
-  A.deepEqual(Y.retime(g,2100,{bpm:120,beats:3}).index,0,'박 수가 바뀌면 새 마디 첫 박');
-  A.deepEqual(Y.retime({...g,index:7},0,{bpm:90,beats:4}),{playing:true,anchor:1000,index:7,bpm:90,beats:4},'시작 전이면 그대로');
-  A.equal(Y.gridKey({playing:false}),'stop'); A.equal(Y.gridKey(g),'1000|0|120|4');
-  const id=Y.newRoomId(); A.match(id,/^[a-z0-9]{10}$/); A.notEqual(id,Y.newRoomId());
-  A.equal(Y.cleanRoomId(id),id); A.equal(Y.cleanRoomId('../x'),null); A.equal(Y.cleanRoomId(null),null);
-  console.log('합주 방 시계·격자 검사 통과');
-}
-
-// 이어폰 지연 탭 측정
-{
-  const Y=await import('../lib/sync.js');
-  const P=600,S=10000;
-  const taps=d=>d.map((x,i)=>S+(i+1)*P+x); // 1번 박부터 차례로, 박보다 x ms 늦게 누름
-  A.equal(Y.leadFromTaps(taps([0,0,0,0,0,0,0]),S,P),null,'8번 안 되면 아직');
-  const bt=Y.leadFromTaps(taps([260,240,200,195,205,210,190,200]),S,P);
-  A.deepEqual(bt,{ms:200,spread:10,ok:true},'블루투스 약 200ms (처음 두 번은 뺀다)');
-  A.equal(Y.leadFromTaps(taps([380,390,400,410,400,395,405,400]),S,P).ms,400,'300ms 넘는 지연도 다음 박으로 착각하지 않는다');
-  A.equal(Y.leadFromTaps(taps([-40,-30,-20,-25,-30,-20,-35,-25]),S,P).ms,0,'미리 누르는 버릇이면 0');
-  const messy=Y.leadFromTaps(taps([0,0,30,250,-100,180,20,300]),S,P);
-  A.equal(messy.ok,false,'고르지 않으면 다시 재라고 한다');
-  A.equal(Y.leadFromTaps([S+50,...taps([100,100,100,100,100,100,100,100])],S,P).ms,100,'0번 박(시작 전) 탭은 무시');
-  console.log('이어폰 지연 탭 측정 검사 통과');
+  const s=S.sanitize({lists:[{title:'b',bars:[],bpm:140,beats:3}]});
+  A.deepEqual(Object.keys(s.lists[0]).sort(),['bars','title']);
+  A.deepEqual(Object.keys(S.newList('x')).sort(),['bars','title']);
+  console.log('예전 빠르기 값 정리 검사 통과');
 }
 
 // 기기 사이 동기화: 서버 줄·이 기기 상태·마지막으로 맞춘 기록을 보고 할 일을 정한다
@@ -219,7 +167,7 @@ console.log('모든 검사 통과');
   const Cl=await import('../lib/cloud.js');
   const {sanitize}=await import('../lib/settings.js');
   const am={root:9,q:'min',frets:[null,0,2,2,1,0]};
-  const song=(title,c)=>({title,bars:[{chords:c?[c]:[],notes:[]},{chords:[],notes:[]},{chords:[],notes:[]},{chords:[],notes:[]}],bpm:90,beats:4});
+  const song=(title,c)=>({title,bars:[{chords:c?[c]:[],notes:[]},{chords:[],notes:[]},{chords:[],notes:[]},{chords:[],notes:[]}]});
   const blank=sanitize(null),mine=sanitize({lists:[song('내 곡',am)]});
   const row=(lists,at='2026-01-01T00:00:00+00:00')=>({data:{lists},updated_at:at});
   const metaOf=(s,at='2026-01-01T00:00:00.000Z')=>({uid:'u',at,synced:Cl.syncJSON(s)});

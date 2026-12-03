@@ -19,7 +19,7 @@ export function GoogleButton({className='chip google',onError}){
 }
 
 export default function AccountBox(){
-  const {cloud}=useGuide();
+  const g=useGuide(),{cloud}=g;
   const [msg,setMsg]=useState('');
   if(!cloud||!cloud.configured) return null;
 
@@ -30,7 +30,7 @@ export default function AccountBox(){
         <p className={'acctstat'+(cloud.status==='error'?' bad':'')} role="status">{STATUS[cloud.status]}</p>
         <div className="acctrow">
           {cloud.status==='error'&&<button type="button" className="chip" data-k="sretry" onClick={cloud.retry}>다시 시도</button>}
-          <button type="button" className="chip" data-k="logout" onClick={cloud.signOut}>로그아웃</button>
+          <button type="button" className="chip" data-k="logout" onClick={()=>g.ask({title:'로그아웃할까요?',body:'이 기기에 저장된 내용은 그대로 남아요.',ok:'로그아웃',danger:false,run:cloud.signOut})}>로그아웃</button>
         </div>
         <p className="accthelp">로그아웃해도 이 기기에 저장된 내용은 남아요.</p>
       </section>
