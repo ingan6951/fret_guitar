@@ -3,6 +3,7 @@
 import {createContext,useCallback,useContext,useEffect,useMemo,useState} from 'react';
 import {NOTE_SHARP,NOTE_FLAT,QUALITIES,hasChord,voicingFromFrets,fretsOf,pcOfNote,handPos,moveCost} from '../lib/fretlogic.js';
 import useCloudSync from './useCloudSync.js';
+import {playNote,strum} from '../lib/sound.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import {DEFAULT,MIN_BARS,MAX_PROG,MAX_LISTS,MAX_NOTES,MAX_CHORDS,newBar,newList,cleanTitle,loadState,saveState,encodeBars,decodeBars,barIsEmpty} from '../lib/settings.js';
 
@@ -107,9 +108,13 @@ export default function GuideProvider({children}){
   const selectChord=(bar,i)=>{
     setSel({bar,kind:'c',i});
     const c=i>=0?bars[bar].chords[i]:null;
-    if(c) setState(s=>({...s,root:c.root,q:c.q}));
+    if(c){ setState(s=>({...s,root:c.root,q:c.q})); strum(c.frets); }
   };
-  const selectNote=(bar,i)=>setSel({bar,kind:'n',i});
+  const selectNote=(bar,i)=>{
+    setSel({bar,kind:'n',i});
+    const x=i>=0?bars[bar].notes[i]:null;
+    if(x) playNote(x.s,x.f);
+  };
   const setKind=kind=>setSel(s=>({bar:s.bar,kind,i:-1}));
   const addBar=()=>{ if(bars.length>=MAX_PROG) return; setState(s=>barsOf(s).length>=MAX_PROG?s:withBars(s,b=>[...b,newBar()])); setSel(s=>({bar:bars.length,kind:s.kind,i:-1})); };
   const ask=useCallback(d=>setDialog(d),[]);
@@ -120,6 +125,7 @@ export default function GuideProvider({children}){
   // 코드: 코드를 고른 상태면 그 코드를 바꾸고, 아니면 고른 마디 끝에 더한다. 마디를 직접 고르기 전에는 계속 같은 마디에 더해진다.
   const putForm=res=>{
     if(sel.kind!=='c') return;
+    strum(fretsOf(res));
     if(sel.i<0&&selBar.chords.length>=MAX_CHORDS) return;
     setState(s=>editBar(s,sel.bar,b=>{
       const c={root:s.root,q:s.q,frets:fretsOf(res)};
@@ -129,6 +135,7 @@ export default function GuideProvider({children}){
   // 멜로디: 음을 고른 상태면 그 음을 바꾸고, 아니면 마디 끝에 더한다
   const putNote=(s,f)=>{
     if(sel.kind!=='n') return;
+    playNote(s,f);
     if(sel.i<0&&selBar.notes.length>=MAX_NOTES) return;
     setState(st=>editBar(st,sel.bar,b=>({...b,notes:sel.i>=0?b.notes.map((x,j)=>j===sel.i?{s,f}:x):[...b.notes,{s,f}]})));
   };

@@ -15,6 +15,7 @@ import {CHORDS} from '../lib/chords.js';
 import {NOTE_SHARP,QUALITIES} from '../lib/fretlogic.js';
 import {STORAGE_KEY} from '../lib/settings.js';
 import {pitchOf,ledgers,stack} from '../lib/staff.js';
+import {sink,setSoundOn,isSoundOn} from '../lib/sound.js';
 
 afterEach(()=>{ cleanup(); localStorage.clear(); });
 
@@ -728,4 +729,36 @@ test('오선 계산: 쓰는 음은 실제보다 한 옥타브 높고, 보조선�
   assert.deepEqual([p(1,1,false).name,p(1,1,true).name],['A♯','B♭']);
   assert.equal(p(1,1,false).acc,'♯'); assert.equal(p(1,1,true).acc,'♭');
   assert.deepEqual(stack([{step:30},{step:31},{step:32}]).map(x=>x.shift),[false,true,false]);
+});
+
+test('소리: 지판 음·코드 카드·마디 창에서 고를 때 소리가 요청되고, ⚙에서 끄면 나지 않는다',()=>{
+  const heard=[]; sink.fn=e=>heard.push(e);
+  try{
+    setSoundOn(true);
+    const t=boot(); // 코드 모드 Am
+    // 지판 음을 누르면 그 음 하나
+    fireEvent.click(noteCell(t,5,5));
+    assert.deepEqual(heard.pop(),{kind:'note',s:5,f:5});
+    // 코드 카드 ♪: 그 폼의 줄을 낮은 줄부터 훑는다(안 치는 줄 제외)
+    fireEvent.click(t.container.querySelector('button[data-k="hear"][data-v="0"]'));
+    const e=heard.pop();
+    assert.equal(e.kind,'strum'); assert.ok(e.notes.length>=4&&e.notes.length<=6);
+    assert.ok(e.notes.every((n,i)=>i===0||n[0]>e.notes[i-1][0]),'낮은 줄(6번)부터 순서대로');
+    // 스케일 모드의 들어 보기
+    t.click('mode2','scale'); heard.length=0;
+    fireEvent.click(t.container.querySelector('button[data-k="splay"]'));
+    const r=heard.pop(); assert.equal(r.kind,'run'); assert.equal(r.midis.length,8); assert.equal(r.midis[0]%12,9,'근음 A에서 시작');
+    // 진행: 마디 창에서 코드를 더하거나 멜로디 음을 더하면 바로 들린다
+    cleanup(); localStorage.clear(); heard.length=0;
+    const p=boot(null,'prog'); addFirst(p);
+    assert.equal(heard.pop().kind,'strum','코드를 더하면 훑는 소리');
+    p.click('kind','n'); fireEvent.click(noteCell(p,5,5));
+    assert.deepEqual(heard.pop(),{kind:'note',s:5,f:5},'멜로디를 더하면 그 음');
+    // 소리 끔: 아무것도 요청되지 않고 이 기기에 기억된다
+    p.click('sound','off'); heard.length=0;
+    fireEvent.click(noteCell(p,5,7));
+    assert.equal(heard.length,0); assert.equal(isSoundOn(),false); assert.equal(localStorage.getItem('fretguide.sound'),'off');
+    p.click('sound','on'); fireEvent.click(noteCell(p,5,7));
+    assert.equal(heard.length,1);
+  }finally{ sink.fn=null; setSoundOn(true); }
 });

@@ -6,6 +6,7 @@ import {NOTE_SHARP,NOTE_FLAT,QUALITIES,handPos,hasChord,rootsWithData,formsFor,f
 import {MAX_CHORDS} from '../lib/settings.js';
 import {useGuide} from './GuideProvider.jsx';
 import {Chip} from './ui.jsx';
+import {strum} from '../lib/sound.js';
 import Diagram,{ariaFor} from './Diagram.jsx';
 
 const keyOf=(root,qid,frets)=>`${root}${qid}:${frets.map(f=>f===null?'x':f).join(',')}`;
@@ -59,6 +60,7 @@ export default function ChordFinder({edit=false,below=null}){
             {cur&&<span className="curtag">지금 이 자리</span>}</div>
           <div className="capr">
             <div className="pos">{res.baseFret===0?'개방':res.baseFret+'프렛'}</div>
+            <Chip k="hear" v={String(i)} className="plus hear" onPick={()=>strum(fretsOf(res))} aria-label={`${sym} 폼 들어 보기`}>♪</Chip>
             {edit&&(selChord
               ?<Chip k="frep" v={String(i)} className="plus" onPick={()=>g.putForm(res)} aria-label={`${where}를 이 폼으로 바꾸기`}>↺</Chip>
               :<Chip k="fadd" v={String(i)} className="plus" disabled={g.selBar.chords.length>=MAX_CHORDS} onPick={()=>g.putForm(res)} aria-label={`${where}에 ${sym} 폼 더하기`}>+</Chip>)}

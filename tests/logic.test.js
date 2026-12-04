@@ -125,6 +125,24 @@ CHORDS.forEach(c=>{
   eq(S.positions(9,sc('pmin')).map(p=>p.lo),[0,3,5,8,10],'A 마이너 펜타 포지션 시작 프렛');
   console.log('스케일 검사 통과');
 }
+
+// 소리: 음높이·훑어 치기 순서
+{
+  const So=await import('../lib/sound.js'), S=await import('../lib/scales.js');
+  const near=(a,b,m)=>{ if(Math.abs(a-b)>0.01) fails.push(`${m}: ${a} ≠ ${b}`); };
+  near(So.freqOf(5,0),329.63,'1번 줄 개방 E4'); near(So.freqOf(0,0),82.41,'6번 줄 개방 E2');
+  near(So.freqOf(3,0),196.0,'3번 줄 개방 G3'); near(So.freqOf(1,12),220.0,'5번 줄 12프렛 A3');
+  const p=So.strumPlan([null,0,2,2,1,0]);
+  eq(p.map(x=>x.s),[1,2,3,4,5],'안 치는 줄은 빠지고 낮은 줄부터'); eq(p[0].at,0,'첫 음은 바로'); if(!(p[4].at>p[1].at)) fails.push('시각이 점점 늦어져야 한다');
+  const m=S.scaleMidis(9,S.scaleById('pmin')); // A 마이너 펜타토닉: A2부터 한 옥타브
+  eq(m,[45,48,50,52,55,57],'A 마이너 펜타 들어 보기 음');
+  eq(S.scaleMidis(4,S.scaleById('major'))[0],40,'E 메이저는 6번 줄 개방 E2에서 시작');
+  const w=So.pluck(44100,So.freqOf(1,0),1.8), rms=(a,b)=>Math.sqrt(w.slice(a,b).reduce((t,x)=>t+x*x,0)/(b-a));
+  if(!w.every(Number.isFinite)) fails.push('파형에 NaN');
+  if(!(rms(0,4410)>0.05)) fails.push('파형이 너무 작다'); if(!(Math.max(...w.map(Math.abs))<=1)) fails.push('파형이 1을 넘는다');
+  if(!(rms(w.length-4410,w.length)<rms(0,4410))) fails.push('울림이 줄어들지 않는다');
+  console.log('소리 계산 검사 통과');
+}
 console.log(`코드 ${CHORDS.length}개 검사`);
 if(fails.length){ console.log(`실패 ${fails.length}건`); fails.slice(0,20).forEach(f=>console.log(' -',f)); process.exit(1); }
 console.log('모든 검사 통과');

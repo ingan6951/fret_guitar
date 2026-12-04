@@ -4,7 +4,8 @@
 // 스케일 모드: 지판에 스케일 음 + 포지션(5프렛 폭) 보기, 원하면 코드 구성음을 겹쳐 본다.
 import {useMemo,useState} from 'react';
 import {NOTE_SHARP,NOTE_FLAT,QUALITIES,MAX_FRET} from '../lib/fretlogic.js';
-import {SCALES,scaleById,DEFAULT_SCALE,positions} from '../lib/scales.js';
+import {SCALES,scaleById,DEFAULT_SCALE,positions,scaleMidis} from '../lib/scales.js';
+import {playNote,playMidis} from '../lib/sound.js';
 import {useGuide} from './GuideProvider.jsx';
 import {Chip} from './ui.jsx';
 import ChordFinder from './ChordFinder.jsx';
@@ -45,7 +46,7 @@ export default function ExplorePage(){
     else if(overlay&&overlay.deg.has(pc)){ cls=pc===overlay.root?'ovr':'ov'; t=text(overlay,pc); }
     else cls='out';
     if(focus===pc) cls+=' pf';
-    return {cls,text:t,aria,pressed:focus===pc,onClick:()=>setFocus(v=>v===pc?null:pc)};
+    return {cls,text:t,aria,pressed:focus===pc,onClick:()=>{ playNote(si,f); setFocus(v=>v===pc?null:pc); }};
   };
 
   const where=cur?` · 포지션 ${cur.n} (${cur.lo===0?'개방':cur.lo+'프렛'}~${cur.hi}프렛)`:'';
@@ -76,6 +77,7 @@ export default function ExplorePage(){
           {ps.map(p=><Chip key={p.n} k="spos" v={String(p.n)} on={!!cur&&cur.n===p.n} onPick={()=>setPosKey({k:pk,n:p.n})} aria-label={`포지션 ${p.n}, ${p.lo}프렛부터`}>{p.n}</Chip>)}
         </div>
       )}
+      {mode==='scale'&&<button type="button" className="chip hearscale" data-k="splay" onClick={()=>playMidis(scaleMidis(root,sc))}>♪ 스케일 들어 보기</button>}
       <div className="notetable" role="group" aria-label="지판 음계">
         <Fretboard lo={cur?cur.lo:0} hi={cur?cur.hi:MAX_FRET} zoom={!!cur} cell={cell}/>
         <div className="nlegend">
