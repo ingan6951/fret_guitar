@@ -8,6 +8,7 @@ import GuideProvider from '../components/GuideProvider.jsx';
 import Shell from '../components/Shell.jsx';
 import ExplorePage from '../components/ExplorePage.jsx';
 import ProgressionPage from '../components/ProgressionPage.jsx';
+import ScalePage from '../components/ScalePage.jsx';
 import {authBus,db,signIn,serverRow,readRow,resetAuth} from './shims/supabase.js';
 import {SYNC_DELAY} from '../components/useCloudSync.js';
 import {META_KEY} from '../lib/cloud.js';
@@ -18,7 +19,7 @@ import {STORAGE_KEY} from '../lib/settings.js';
 afterEach(()=>{ cleanup(); localStorage.clear(); });
 
 // 두 페이지를 한 상태 위에서 오가는 틀: 실제 앱처럼 상태(고른 칸 등)가 페이지를 옮겨도 유지된다
-const PAGES={explore:ExplorePage,prog:ProgressionPage};
+const PAGES={explore:ExplorePage,prog:ProgressionPage,scale:ScalePage};
 let setPage;
 function App(){ const [p,sp]=useState('explore'); setPage=sp; const P=PAGES[p]; return <GuideProvider><Shell><P/></Shell></GuideProvider>; }
 function boot(saved,page='explore'){
@@ -73,7 +74,7 @@ test('코드·지판 페이지는 보기 전용: 진행 버튼·마디 차트가
   for(const k of ['fadd','frep','bar','slot','padd','ptitle','pshare']) assert.equal(t.container.querySelector(`[data-k="${k}"]`),null,k);
   assert.ok(t.container.querySelector('.notetable'),'지판 음계 표');
   assert.equal(t.container.querySelectorAll('.ngrid button[data-k="nnote"]').length,6*25);
-  assert.deepEqual([...t.container.querySelectorAll('.tab')].map(x=>x.textContent),['코드·지판','진행']);
+  assert.deepEqual([...t.container.querySelectorAll('.tab')].map(x=>x.textContent),['코드·지판','진행','스케일']);
 });
 
 test('지판 음계 표: 줄·프렛별 음이름, 고른 코드의 근음·구성음 표시, 누르면 같은 음을 모두 밝힌다',()=>{
@@ -639,4 +640,35 @@ test('로그아웃: 이 기기의 내용은 그대로 두고 동기화 기록만
     assert.deepEqual(titles(t),['A']);
     assert.match(acct(t).textContent,/다른 기기와 같이 쓰기/);
   });
+});
+
+test('스케일 페이지: 근음·스케일을 고르면 지판에 스케일 음만 표시되고, 포지션으로 5프렛만 크게 볼 수 있다',()=>{
+  const t=boot(null,'scale');
+  const cells=()=>[...t.container.querySelectorAll('.scell[data-k="snote"]')];
+  const txt=sel=>[...t.container.querySelectorAll(sel)].map(e=>e.textContent);
+  // 처음: C 메이저 — 0~24프렛 전체, 모든 칸의 음이 스케일 음
+  assert.equal(t.container.querySelectorAll('.sgrid .nh').length,26,'프렛 0~24 머리글+빈 칸');
+  assert.ok(cells().every(c=>['C','D','E','F','G','A','B'].includes(c.textContent)));
+  assert.equal(t.container.querySelector('.scell.rt').textContent,'C');
+  assert.deepEqual(txt('.tones span').map(x=>x.replace(/\d|♭/g,'')),['C','D','E','F','G','A','B']);
+  // A 마이너 펜타토닉: 근음 A, 음 5개
+  t.click('sroot','9'); fireEvent.change(t.container.querySelector('select[data-k="sscale"]'),{target:{value:'pmin'}});
+  assert.equal(t.container.querySelectorAll('.tones span').length,5);
+  assert.ok(cells().every(c=>['A','C','D','E','G'].includes(c.textContent)));
+  assert.ok([...t.container.querySelectorAll('.scell.rt')].every(c=>c.textContent==='A'));
+  // 포지션 5개 + 전체. 2번 포지션: 3~7프렛만 나온다
+  assert.equal(t.container.querySelectorAll('button[data-k="spos"]').length,6);
+  fireEvent.click(t.container.querySelector('button[data-k="spos"][data-v="2"]'));
+  assert.deepEqual(txt('.sgrid .nh').filter(x=>x!==''),['3','4','5','6','7']);
+  assert.match(t.container.querySelector('.panel h2').textContent,/포지션 2/);
+  // 6번 줄 3프렛은 G, 5프렛은 A(근음)
+  const six=[...t.container.querySelectorAll('.scell')].slice(0,5);
+  assert.deepEqual(six.map(c=>c.textContent),['G','','A','','']);
+  // 스케일을 바꾸면 전체 보기로 돌아간다
+  fireEvent.change(t.container.querySelector('select[data-k="sscale"]'),{target:{value:'major'}});
+  assert.equal(t.container.querySelectorAll('.sgrid .nh').length,26);
+  // 도수 표시로 바꾸면(⚙) 칸에 도수가 나온다
+  t.click('label','degree');
+  assert.ok(cells().every(c=>['1','2','3','4','5','6','7'].includes(c.textContent)));
+  assert.equal(t.container.querySelector('.scell.rt').textContent,'1');
 });

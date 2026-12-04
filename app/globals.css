@@ -282,3 +282,14 @@ h1,h2,p{margin:0}
 .dlgrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
 .chip.go{background:var(--brass);border-color:var(--brass);color:var(--ink)}
 .dlgrow .chip.danger{background:#c9473b;border-color:#c9473b;color:#fff}
+
+/* 스케일 페이지 (components/ScalePage.jsx) */
+.sgrid{display:grid;gap:3px;align-items:center}
+.scell{height:32px;border-radius:7px;border:1px solid var(--line);background:var(--rosewood);color:var(--ivory);display:grid;place-items:center;font-size:12.5px}
+.sgrid.zoom .scell{height:42px;font-size:15px}
+.scell.open{border-style:dashed}
+.scell.out{background:transparent;border-color:transparent}
+.scell.sc{background:rgba(239,230,210,.78);border-color:var(--ivory);color:var(--ink);font-weight:700}
+.scell.rt{background:var(--brass);border-color:var(--brass);color:var(--ink);font-weight:700}
+.tones sub{font-size:10px;margin-left:2px;opacity:.7}
+.controls.two{grid-template-columns:1fr 1fr}

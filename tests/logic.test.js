@@ -93,6 +93,38 @@ CHORDS.forEach(c=>{
   if(Math.abs(moveCost(a,bar)-moveCost(bar,a))>0.1+1e-9) fails.push('이동 비용 비대칭');
 }
 
+
+// 스케일: 음 구성, 도수, 포지션
+{
+  const S=await import('../lib/scales.js');
+  const sc=id=>S.scaleById(id), names=(r,id)=>S.scaleTones(r,sc(id)).map(p=>NOTE_SHARP[p]).join(' ');
+  eq(names(7,'major'),'G A B C D E F♯','G 메이저');
+  eq(names(9,'minor'),'A B C D E F G','A 내추럴 마이너');
+  eq(names(9,'pmin'),'A C D E G','A 마이너 펜타토닉');
+  eq(names(9,'blues'),'A C D D♯ E G','A 블루스');
+  eq(S.degreeIn(0,sc('minor'),3),'♭3','도수 ♭3'); eq(S.degreeIn(0,sc('major'),1),'','스케일 밖은 빈 문자열');
+  for(const x of S.SCALES){
+    eq(x.iv.length,x.deg.length,x.id+' 도수 이름 수'); eq(x.iv[0],0,x.id+' 첫 음은 근음');
+    for(let r=0;r<12;r++){
+      const ps=S.positions(r,x);
+      eq(ps.length,x.iv.length,`${x.id} ${r} 포지션 수`);
+      eq(ps.map(p=>p.n),ps.map((_,i)=>i+1),'번호는 1부터');
+      for(const p of ps){
+        if(p.hi-p.lo!==4||p.lo<0||p.lo>11) fails.push(`포지션 범위 ${x.id} ${r} ${JSON.stringify(p)}`);
+        // 포지션 안에서 모든 줄에 스케일 음이 2개 이상
+        for(let si=0;si<6;si++){
+          let c=0; for(let f=p.lo;f<=p.hi;f++) if(S.degreeIn(r,x,L.pcOfNote(si,f))) c++;
+          if(c<2) fails.push(`포지션 ${x.id} 근음 ${r} ${p.n}번 ${6-si}번 줄 음 ${c}개`);
+        }
+      }
+      // 6번 줄의 모든 스케일 음이 어느 포지션의 시작 프렛이다
+      const starts=ps.map(p=>p.lo);
+      for(let f=0;f<12;f++) if(S.degreeIn(r,x,L.pcOfNote(0,f))&&!starts.includes(f)) fails.push(`시작 프렛 빠짐 ${x.id} ${r} ${f}`);
+    }
+  }
+  eq(S.positions(9,sc('pmin')).map(p=>p.lo),[0,3,5,8,10],'A 마이너 펜타 포지션 시작 프렛');
+  console.log('스케일 검사 통과');
+}
 console.log(`코드 ${CHORDS.length}개 검사`);
 if(fails.length){ console.log(`실패 ${fails.length}건`); fails.slice(0,20).forEach(f=>console.log(' -',f)); process.exit(1); }
 console.log('모든 검사 통과');
