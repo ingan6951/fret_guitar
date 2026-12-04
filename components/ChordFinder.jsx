@@ -11,7 +11,7 @@ import Diagram,{ariaFor} from './Diagram.jsx';
 const keyOf=(root,qid,frets)=>`${root}${qid}:${frets.map(f=>f===null?'x':f).join(',')}`;
 const moveText=d=>d===0?'제자리':`${d}프렛 이동`;
 
-export default function ChordFinder({edit=false}){
+export default function ChordFinder({edit=false,below=null}){
   const g=useGuide();
   const {root,qid,n,label,flat,nm,q,sym,pick,sel,selChord,prev,next}=g;
   const list=useMemo(()=>formsFor(root,qid,n),[root,qid,n]);
@@ -94,6 +94,7 @@ export default function ChordFinder({edit=false}){
         </div>
         <p className="count">{count}</p>
       </div>
+      {below}
 
       {refs.length>0&&(
         <div className="refs" aria-label="기준 폼">

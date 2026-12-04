@@ -283,13 +283,38 @@ h1,h2,p{margin:0}
 .chip.go{background:var(--brass);border-color:var(--brass);color:var(--ink)}
 .dlgrow .chip.danger{background:#c9473b;border-color:#c9473b;color:#fff}
 
-/* 스케일 페이지 (components/ScalePage.jsx) */
-.sgrid{display:grid;gap:3px;align-items:center}
-.scell{height:32px;border-radius:7px;border:1px solid var(--line);background:var(--rosewood);color:var(--ivory);display:grid;place-items:center;font-size:12.5px}
-.sgrid.zoom .scell{height:42px;font-size:15px}
-.scell.open{border-style:dashed}
-.scell.out{background:transparent;border-color:transparent}
-.scell.sc{background:rgba(239,230,210,.78);border-color:var(--ivory);color:var(--ink);font-weight:700}
-.scell.rt{background:var(--brass);border-color:var(--brass);color:var(--ink);font-weight:700}
+/* 지판 위의 층: 코드·스케일을 겹쳐 볼 때 */
+.ngrid.zoom .ncell{height:42px;font-size:15px}
+.ncell.st{display:grid;place-items:center;cursor:default}
+.ncell.out{background:transparent;border-color:transparent;color:var(--steel);opacity:.55}
+.ncell.ov{background:rgba(239,230,210,.16);border-color:rgba(239,230,210,.5);color:var(--ivory)}
+.ncell.ovr{background:rgba(233,162,59,.22);border-color:var(--brass);color:var(--brass);font-weight:700}
+.lg.ov{background:rgba(239,230,210,.16);border-color:rgba(239,230,210,.5)}
 .tones sub{font-size:10px;margin-left:2px;opacity:.7}
 .controls.two{grid-template-columns:1fr 1fr}
+.modes{margin-bottom:2px}
+.ncell.out.pf,.ncell.out:hover{opacity:1}
+
+/* ----- 오선 악보 (components/StaffView.jsx) ----- */
+.chartbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.chartbar .count{flex:1 1 200px}
+.staff{display:grid;gap:12px}
+.staffline{display:flex;min-width:100%}
+.sclef{flex:0 0 34px;display:block}
+.sbar{flex:2 1 0;position:relative;display:block;padding:0;border:0;border-radius:6px;background:transparent;color:var(--ivory)}
+.sbar svg{display:block;overflow:visible}
+.sbar:hover{background:rgba(239,230,210,.05)}
+.sbar:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+.sbar.picked{background:rgba(239,230,210,.09);box-shadow:inset 0 0 0 1px var(--ivory)}
+.staff .sl{stroke:rgba(200,204,212,.6);stroke-width:1}
+.staff .sl.bar2{stroke-width:2}
+.staff .sl.led{stroke:rgba(200,204,212,.85)}
+.staff .clef{fill:var(--ivory);font-family:'Noto Music','Segoe UI Symbol','Apple Symbols','Bravura Text',serif}
+.staff .head{fill:var(--ivory)}
+.staff .scol.n .head{fill:var(--brass)}
+.staff .sacc{fill:var(--ivory);font-size:15px;font-weight:700}
+.staff .scol.n .sacc{fill:var(--brass)}
+.staff .schord{fill:var(--ivory);font-size:12.5px;font-weight:700}
+.staff .sname{fill:var(--brass);font-size:10.5px;font-weight:700}
+.staff .snum{fill:var(--steel);font-size:10.5px;font-weight:700}
+.staff .splus{fill:var(--steel);font-size:18px;opacity:.45}

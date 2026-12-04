@@ -23,7 +23,7 @@ export function barColumns(b,chordName,noteName){
   }
   return cols;
 }
-const barLabel=(bi,cols)=>{
+export const barLabel=(bi,cols)=>{
   const ch=cols.filter(c=>c.kind==='c').map(c=>c.name),nt=cols.filter(c=>c.kind==='n').map(c=>c.name);
   const parts=[ch.length?`코드 ${ch.join(' ')}`:'',nt.length?`멜로디 ${nt.join(' ')}`:''].filter(Boolean);
   return `${bi+1}마디${parts.length?', '+parts.join(', '):', 비어 있음'} — 눌러서 고치기`;

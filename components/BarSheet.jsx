@@ -93,7 +93,7 @@ export default function BarSheet({onClose}){
               <Chip k="kind" v="c" on={sel.kind==='c'} onPick={(k,v)=>g.setKind(v)}>코드 폼</Chip>
               <Chip k="kind" v="n" on={sel.kind==='n'} onPick={(k,v)=>g.setKind(v)}>♪ 멜로디 음</Chip>
             </div>
-            {sel.kind==='c'?<ChordFinder edit/>:<NoteTable edit/>}
+            {sel.kind==='c'?<ChordFinder edit/>:<NoteTable/>}
           </section>
         </div>
       </div>

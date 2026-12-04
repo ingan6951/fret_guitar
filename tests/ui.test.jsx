@@ -8,18 +8,18 @@ import GuideProvider from '../components/GuideProvider.jsx';
 import Shell from '../components/Shell.jsx';
 import ExplorePage from '../components/ExplorePage.jsx';
 import ProgressionPage from '../components/ProgressionPage.jsx';
-import ScalePage from '../components/ScalePage.jsx';
 import {authBus,db,signIn,serverRow,readRow,resetAuth} from './shims/supabase.js';
 import {SYNC_DELAY} from '../components/useCloudSync.js';
 import {META_KEY} from '../lib/cloud.js';
 import {CHORDS} from '../lib/chords.js';
 import {NOTE_SHARP,QUALITIES} from '../lib/fretlogic.js';
 import {STORAGE_KEY} from '../lib/settings.js';
+import {pitchOf,ledgers,stack} from '../lib/staff.js';
 
 afterEach(()=>{ cleanup(); localStorage.clear(); });
 
 // 두 페이지를 한 상태 위에서 오가는 틀: 실제 앱처럼 상태(고른 칸 등)가 페이지를 옮겨도 유지된다
-const PAGES={explore:ExplorePage,prog:ProgressionPage,scale:ScalePage};
+const PAGES={explore:ExplorePage,prog:ProgressionPage};
 let setPage;
 function App(){ const [p,sp]=useState('explore'); setPage=sp; const P=PAGES[p]; return <GuideProvider><Shell><P/></Shell></GuideProvider>; }
 function boot(saved,page='explore'){
@@ -70,11 +70,11 @@ test('처음 화면: Am 폼 2개(오픈, 5프렛 바레), 첫 폼은 개방 위�
 
 test('코드·지판 페이지는 보기 전용: 진행 버튼·마디 차트가 없고, 지판 음계 표가 같이 있다',()=>{
   const t=boot();
-  assert.deepEqual([...t.container.querySelectorAll('.controls .field>span')].map(x=>x.textContent),['근음','코드','음 개수']);
+  assert.deepEqual([...t.container.querySelectorAll('.finder>.controls .field>span')].map(x=>x.textContent),['근음','코드','음 개수']);
   for(const k of ['fadd','frep','bar','slot','padd','ptitle','pshare']) assert.equal(t.container.querySelector(`[data-k="${k}"]`),null,k);
   assert.ok(t.container.querySelector('.notetable'),'지판 음계 표');
   assert.equal(t.container.querySelectorAll('.ngrid button[data-k="nnote"]').length,6*25);
-  assert.deepEqual([...t.container.querySelectorAll('.tab')].map(x=>x.textContent),['코드·지판','진행','스케일']);
+  assert.deepEqual([...t.container.querySelectorAll('.tab')].map(x=>x.textContent),['코드·스케일','진행']);
 });
 
 test('지판 음계 표: 줄·프렛별 음이름, 고른 코드의 근음·구성음 표시, 누르면 같은 음을 모두 밝힌다',()=>{
@@ -642,33 +642,90 @@ test('로그아웃: 이 기기의 내용은 그대로 두고 동기화 기록만
   });
 });
 
-test('스케일 페이지: 근음·스케일을 고르면 지판에 스케일 음만 표시되고, 포지션으로 5프렛만 크게 볼 수 있다',()=>{
-  const t=boot(null,'scale');
-  const cells=()=>[...t.container.querySelectorAll('.scell[data-k="snote"]')];
-  const txt=sel=>[...t.container.querySelectorAll(sel)].map(e=>e.textContent);
-  // 처음: C 메이저 — 0~24프렛 전체, 모든 칸의 음이 스케일 음
-  assert.equal(t.container.querySelectorAll('.sgrid .nh').length,26,'프렛 0~24 머리글+빈 칸');
-  assert.ok(cells().every(c=>['C','D','E','F','G','A','B'].includes(c.textContent)));
-  assert.equal(t.container.querySelector('.scell.rt').textContent,'C');
-  assert.deepEqual(txt('.tones span').map(x=>x.replace(/\d|♭/g,'')),['C','D','E','F','G','A','B']);
-  // A 마이너 펜타토닉: 근음 A, 음 5개
-  t.click('sroot','9'); fireEvent.change(t.container.querySelector('select[data-k="sscale"]'),{target:{value:'pmin'}});
-  assert.equal(t.container.querySelectorAll('.tones span').length,5);
-  assert.ok(cells().every(c=>['A','C','D','E','G'].includes(c.textContent)));
-  assert.ok([...t.container.querySelectorAll('.scell.rt')].every(c=>c.textContent==='A'));
-  // 포지션 5개 + 전체. 2번 포지션: 3~7프렛만 나온다
+test('코드·스케일 합치기: 모드를 바꿔도 같은 지판이고, 스케일 음·포지션·겹쳐 보기가 지판에 올라온다',()=>{
+  const t=boot(); // 코드 모드, Am
+  const board=()=>t.container.querySelector('.notetable .ngrid');
+  const cls=(s,f)=>noteCell(t,s,f).className;
+  const grid0=board();
+  assert.ok(grid0&&t.container.querySelector('.cards'),'코드 모드: 지판과 폼 카드');
+  // 스케일 모드로: 근음 A는 공유되고, 카드는 사라지고, 지판은 그대로 있다
+  t.click('mode2','scale');
+  assert.equal(t.container.querySelector('.cards'),null);
+  assert.equal(t.container.querySelector('select[data-k="sroot"]').value,'9','근음 공유(A)');
+  assert.equal(t.container.querySelectorAll('.ngrid button[data-k="nnote"]').length,6*25);
+  // A 메이저가 기본: 스케일 음은 A B C♯ D E F♯ G♯
+  const lit=()=>[...t.container.querySelectorAll('.ncell.rt,.ncell.ct')].map(c=>c.textContent);
+  assert.ok(lit().every(x=>['A','B','C♯','D','E','F♯','G♯'].includes(x)));
+  assert.ok([...t.container.querySelectorAll('.ncell.rt')].every(c=>c.textContent==='A'));
+  // A 마이너 펜타토닉으로: 음 5개, 포지션 5개+전체
+  fireEvent.change(t.container.querySelector('select[data-k="sscale"]'),{target:{value:'pmin'}});
+  assert.ok(lit().every(x=>['A','C','D','E','G'].includes(x)));
   assert.equal(t.container.querySelectorAll('button[data-k="spos"]').length,6);
+  // 포지션 2: 3~7프렛만, 6번 줄 3프렛 G · 5프렛 A(근음)
   fireEvent.click(t.container.querySelector('button[data-k="spos"][data-v="2"]'));
-  assert.deepEqual(txt('.sgrid .nh').filter(x=>x!==''),['3','4','5','6','7']);
+  assert.deepEqual([...t.container.querySelectorAll('.ngrid .nh')].map(x=>x.textContent).filter(Boolean),['3','4','5','6','7']);
   assert.match(t.container.querySelector('.panel h2').textContent,/포지션 2/);
-  // 6번 줄 3프렛은 G, 5프렛은 A(근음)
-  const six=[...t.container.querySelectorAll('.scell')].slice(0,5);
-  assert.deepEqual(six.map(c=>c.textContent),['G','','A','','']);
+  assert.equal(noteCell(t,0,3).textContent,'G'); assert.match(cls(0,5),/rt/);
   // 스케일을 바꾸면 전체 보기로 돌아간다
   fireEvent.change(t.container.querySelector('select[data-k="sscale"]'),{target:{value:'major'}});
-  assert.equal(t.container.querySelectorAll('.sgrid .nh').length,26);
-  // 도수 표시로 바꾸면(⚙) 칸에 도수가 나온다
+  assert.equal(t.container.querySelectorAll('.ngrid button[data-k="nnote"]').length,6*25);
+  // 코드 겹치기: A 마이너 코드(A C E)를 올리면 겹친 음이 구분되어 보인다 (B는 스케일 음이라 그대로)
+  fireEvent.change(t.container.querySelector('select[data-k="ovchord"]'),{target:{value:'min'}});
+  assert.match(cls(5,5),/rt/,'근음은 그대로');
+  assert.match(cls(5,8),/\bov\b/,'1번 줄 8프렛 C는 A 메이저 밖이라 겹친 코드 구성음');
+  assert.match(cls(5,0),/\bct\b/,'E는 스케일 음이기도 해서 스케일 층이 우선');
+  // 겹치는 층의 근음을 바꾸면 그 근음의 코드: C 마이너 → C(8프렛 4번 줄? 5번 줄 3프렛)가 겹침 근음
+  fireEvent.change(t.container.querySelector('select[data-k="ovroot"]'),{target:{value:'0'}});
+  assert.match(cls(1,3),/ovr/,'C(5번 줄 3프렛)는 겹친 층의 근음');
+  // 도수 표시: 칸에 도수가 나온다
   t.click('label','degree');
-  assert.ok(cells().every(c=>['1','2','3','4','5','6','7'].includes(c.textContent)));
-  assert.equal(t.container.querySelector('.scell.rt').textContent,'1');
+  assert.equal(noteCell(t,5,5).textContent,'1');
+  // 코드 모드로 돌아가 스케일을 겹치면, 코드 구성음은 강하게·스케일 음은 옅게
+  t.click('mode2','chord');
+  t.click('label','note');
+  fireEvent.change(t.container.querySelector('select[data-k="ovroot"]'),{target:{value:'same'}});
+  fireEvent.change(t.container.querySelector('select[data-k="ovscale"]'),{target:{value:'pmin'}});
+  assert.match(cls(1,3),/\bct\b/,'코드 구성음 C'); assert.match(cls(1,3+2),/ov/,'스케일 음 D(1번 줄 5프렛)는 겹침');
+  assert.match(cls(5,5),/rt/);
+  // 코드 모드에서는 진행 데이터가 바뀌지 않는다
+  assert.equal(JSON.parse(localStorage.getItem(STORAGE_KEY)||'{"lists":[{"bars":[]}]}').lists[0].bars.every(b=>!b.notes.length&&!b.chords.length),true);
+});
+
+test('오선 악보: 탭 악보와 전환되고, 같은 마디·음을 오선에 그리며, 마디를 누르면 같은 마디 창이 열린다',()=>{
+  const t=boot(null,'prog');
+  assert.ok(t.container.querySelector('[aria-label="탭 악보"]')&&!t.container.querySelector('.staff'),'처음은 탭 악보');
+  addFirst(t);                         // 1마디에 첫 코드(Am)
+  t.click('kind','n'); fireEvent.click(noteCell(t,5,0)); // 멜로디: 1번 줄 개방 E
+  // 마디 창을 닫고 오선으로 바꾼다
+  const close=t.container.querySelector('button[data-k="pclose"]'); if(close) fireEvent.click(close);
+  t.click('notation','staff');
+  assert.ok(t.container.querySelector('.staff')&&!t.container.querySelector('[aria-label="탭 악보"]'),'오선으로 전환');
+  const bar0=t.container.querySelector('button[data-k="bar"][data-v="0"]');
+  assert.match(bar0.getAttribute('aria-label'),/1마디, 코드 Am, 멜로디 E/);
+  const cols=bar0.querySelectorAll('.scol');
+  assert.equal(cols.length,2,'코드 1칸 + 멜로디 1칸');
+  assert.equal(cols[0].dataset.name,'Am');
+  assert.equal(cols[0].querySelectorAll('.snote').length,5,'Am 폼에서 친 5줄이 화음으로 쌓인다');
+  assert.equal(cols[1].querySelectorAll('.snote').length,1);
+  assert.equal(cols[1].querySelector('.snote').dataset.step,String(pitchOf(5,0).step));
+  assert.equal(bar0.querySelectorAll('line.sl').length>=5,true,'오선 5줄');
+  // 선택은 이 기기에서 기억한다
+  assert.equal(localStorage.getItem('fretguide.notation'),'staff');
+  // 마디를 누르면 마디 창
+  fireEvent.click(bar0);
+  assert.ok(t.container.querySelector('[role="dialog"],.sheet'),'마디 창');
+  t.click('notation','tab');
+  assert.ok(t.container.querySelector('[aria-label="탭 악보"]'));
+});
+
+test('오선 계산: 쓰는 음은 실제보다 한 옥타브 높고, 보조선·2도 화음 배치가 맞다',()=>{
+  const p=(s,f,flat)=>pitchOf(s,f,flat);
+  assert.equal(p(5,0).step,37); assert.equal(p(5,0).name,'E');     // 1번 줄 개방 → 쓰는 음 E5
+  assert.equal(p(3,0).step,32);                                    // 3번 줄 개방 G → 쓰는 음 G4 (아래서 둘째 선)
+  assert.equal(p(0,0).step,23);                                    // 6번 줄 개방 E → 쓰는 음 E3
+  assert.deepEqual(ledgers(28),[28]); assert.deepEqual(ledgers(23),[28,26,24]);
+  assert.deepEqual(ledgers(29),[]); assert.deepEqual(ledgers(39),[]); assert.deepEqual(ledgers(42),[40,42]);
+  assert.deepEqual([p(1,1,false).name,p(1,1,true).name],['A♯','B♭']);
+  assert.equal(p(1,1,false).acc,'♯'); assert.equal(p(1,1,true).acc,'♭');
+  assert.deepEqual(stack([{step:30},{step:31},{step:32}]).map(x=>x.shift),[false,true,false]);
 });
