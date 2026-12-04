@@ -30,11 +30,14 @@ for(const [q,shape,low] of [['maj','E',0],['min','E',0],['maj','A',1],['min','A'
   }
 }
 eq(CHORDS.slice(8,52).map(c=>JSON.stringify(c)).sort(),moved.map(c=>JSON.stringify(c)).sort(),'프렛을 올린 폼 44개');
-eq(CHORDS.length,446,'코드 폼 개수 (잡기 어려운 폼 99개를 뺀 값)');
+eq(CHORDS.length,446+63,'코드 폼 개수 (446개 + 12프렛 위로 옮긴 63개)');
+// 코드는 16프렛까지 있고 그 위로는 없다
+eq(Math.max(...CHORDS.flatMap(c=>c.frets.filter(f=>f!==null))),16,'코드 최고 프렛 16');
+if(!CHORDS.some(c=>Math.max(...c.frets.filter(f=>f!==null))===15)) fails.push('15프렛 폼 없음');
 // 개방현이 없는 폼(바레)은 개방현이 있는 오픈 폼을 k프렛(모든 줄 +k) 올린 것이어야 한다
 for(const c of CHORDS){
   if(c.frets.includes(0)) continue;
-  const ok=CHORDS.some(o=>o.q===c.q&&o.frets.includes(0)&&(()=>{ const k=(c.root-o.root+12)%12; return k>0&&JSON.stringify(o.frets.map(f=>f===null?null:f+k))===JSON.stringify(c.frets); })());
+  const ok=CHORDS.some(o=>o.q===c.q&&o.frets.includes(0)&&(()=>{ const k=(c.root-o.root+12)%12; return [k,k+12].some(kk=>kk>0&&JSON.stringify(o.frets.map(f=>f===null?null:f+kk))===JSON.stringify(c.frets)); })());
   if(!ok) fails.push(`${nameOf(c)} ${JSON.stringify(c.frets)}: 오픈 폼을 올린 것이 아님`);
 }
 // 너무 어려운 폼이 남아 있지 않다 (손가락 4개+벌림 3프렛 이상 등). 코드에 폼이 이것뿐이면 예외.
