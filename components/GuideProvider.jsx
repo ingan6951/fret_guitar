@@ -153,6 +153,11 @@ export default function GuideProvider({children}){
     setState(s=>editBar(s,sel.bar,b=>({...b,[key]:b[key].filter((_,j)=>j!==sel.i)})));
     setSel({bar:sel.bar,kind:sel.kind,i:-1});
   };
+  // 멜로디 음 하나를 바로 지운다(칩의 ✕). 고른 음이 뒤에 있으면 번호만 한 칸 당긴다
+  const delNote=(bar,i)=>{
+    setState(s=>editBar(s,bar,b=>({...b,notes:b.notes.filter((_,j)=>j!==i)})));
+    setSel(s=>s.kind==='n'&&s.bar===bar&&s.i>=0?{...s,i:s.i===i?-1:s.i>i?s.i-1:s.i}:s);
+  };
   const switchList=v=>{ pick('pswitch',v); resetView(); };
   const newProg=()=>{ pick('pnew',''); resetView(); };
   const deleteProg=()=>{
@@ -173,7 +178,7 @@ export default function GuideProvider({children}){
 
   const value={state,pick,root,qid,n,label,flat,lists,cur,bars,nm,q,sym:nm[root]+q.suffix,chordName,noteName,noteWhere,
     sel,selBar,selChord,selNote,chordSlots,filledSlots,moved,gap,prev,next,noteTotal,moveCost,
-    selectBar,selectChord,selectNote,setKind,addBar,clearBar,clearAll,putForm,putNote,moveNote,delSel,
+    selectBar,selectChord,selectNote,setKind,addBar,clearBar,clearAll,putForm,putNote,moveNote,delSel,delNote,
     switchList,newProg,deleteProg,ask,shareProg,shareNote,shareUrl,cloud};
   return <Ctx.Provider value={value}>{children}{dialog&&<ConfirmDialog title={dialog.title} body={dialog.body} ok={dialog.ok} danger={dialog.danger!==false} onOk={okDialog} onCancel={closeDialog}/>}</Ctx.Provider>;
 }

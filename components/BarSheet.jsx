@@ -68,8 +68,14 @@ export default function BarSheet({onClose}){
               <div className="notes">
                 {selBar.notes.map((x,i)=>{
                   const on=sel.kind==='n'&&sel.i===i;
-                  return <button key={i} type="button" className={'mnote'+(on?' on':'')} data-k="mnote" data-v={`${bi}.${i}`} aria-pressed={String(on)}
-                    aria-label={`멜로디 ${i+1}번째 ${g.noteName(x)} (${g.noteWhere(x)}) 선택`} onClick={()=>g.selectNote(bi,i)}><i>{i+1}</i><b>{g.noteName(x)}</b></button>;
+                  return (
+                    <span key={i} className={'mchip'+(on?' on':'')}>
+                      <button type="button" className={'mnote'+(on?' on':'')} data-k="mnote" data-v={`${bi}.${i}`} aria-pressed={String(on)}
+                        aria-label={`멜로디 ${i+1}번째 ${g.noteName(x)} (${g.noteWhere(x)}) 선택`} onClick={()=>g.selectNote(bi,i)}><i>{i+1}</i><b>{g.noteName(x)}</b></button>
+                      <button type="button" className="mx" data-k="mdel" data-v={`${bi}.${i}`}
+                        aria-label={`멜로디 ${i+1}번째 ${g.noteName(x)} 삭제`} onClick={()=>g.delNote(bi,i)}>✕</button>
+                    </span>
+                  );
                 })}
                 {!selBar.notes.length&&<span className="mel-empty">없음</span>}
               </div>

@@ -367,7 +367,7 @@ test('진행 페이지에서 아무렇게나 눌러도 칸 선택이 어긋나�
   let seed=777;
   const rnd=m=>{ seed=(seed*1103515245+12345)&0x7fffffff; return seed%m; };
   for(let i=0;i<400;i++){
-    const ks=['bar','slot','cadd','mnote','kind','del','bclear','padd','fadd','frep','nnote','nmove','pbar','pclose','dlgok','dlgcancel'];
+    const ks=['bar','slot','cadd','mnote','mdel','kind','del','bclear','padd','fadd','frep','nnote','nmove','pbar','pclose','dlgok','dlgcancel'];
     const list=[...t.container.querySelectorAll(ks.map(k=>`button[data-k="${k}"]`).join(','))].filter(b=>!b.disabled);
     fireEvent.click(list[rnd(list.length)]);
     const s=barsOf(t);
@@ -761,4 +761,28 @@ test('소리: 지판 음·코드 카드·마디 창에서 고를 때 소리가 �
     p.click('sound','on'); fireEvent.click(noteCell(p,5,7));
     assert.equal(heard.length,1);
   }finally{ sink.fn=null; setSoundOn(true); }
+});
+
+test('멜로디 칩의 ✕: 그 음만 바로 지워지고, 순서 번호와 고른 음이 맞게 이어진다',()=>{
+  const t=boot(null,'prog'); addFirst(t);
+  t.click('kind','n');
+  for(const [s,f] of [[5,0],[5,3],[4,1],[3,2]]) fireEvent.click(noteCell(t,s,f));
+  const names=()=>[...t.container.querySelectorAll('.mnote b')].map(b=>b.textContent);
+  assert.equal(names().length,4); assert.equal(t.container.querySelectorAll('button[data-k="mdel"]').length,4,'칩마다 ✕');
+  const before=names();
+  // 2번째 음 지우기
+  t.click('mdel','0.1');
+  assert.deepEqual(names(),[before[0],before[2],before[3]]);
+  assert.deepEqual([...t.container.querySelectorAll('.mnote i')].map(i=>i.textContent),['1','2','3'],'번호가 다시 매겨진다');
+  // 3번째 음을 고른 뒤 그보다 앞의 음을 지우면 같은 음이 계속 선택돼 있다
+  fireEvent.click(t.container.querySelectorAll('.mnote')[2]);
+  const picked=t.container.querySelector('.mnote.on b').textContent;
+  t.click('mdel','0.0');
+  assert.equal(t.container.querySelector('.mnote.on b').textContent,picked);
+  // 고른 음 자체를 지우면 선택이 풀린다
+  t.click('mdel','0.1');
+  assert.equal(t.container.querySelector('.mnote.on'),null); assert.equal(names().length,1);
+  // 코드는 건드리지 않는다
+  assert.equal(t.state().lists[0].bars[0].chords.length,1);
+  assert.equal(t.state().lists[0].bars[0].notes.length,1);
 });
