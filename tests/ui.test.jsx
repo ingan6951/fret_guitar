@@ -221,7 +221,14 @@ test('코드 넣기: 창의 마디에 코드가 차례로 더해지고(최대 4�
   setChord(t,9,'min'); addFirst(t); setChord(t,4,'min'); addFirst(t);
   assert.deepEqual(chordNames(t),[['Am','C','G','Dm'],['Am','Em'],[],[]]);
   t.click('pbar','1'); t.click('pbar','1');
-  assert.equal(t.btn('pbar','1').disabled,true,'마지막 마디에서는 다음이 없다');
+  assert.equal(t.btn('pbar','1').disabled,false,'마지막 마디에서도 다음을 누를 수 있다');
+  assert.equal(t.state().lists[0].bars.length,4);
+  t.click('pbar','1'); // 마지막(4마디)에서 다음 → 5마디가 만들어지고 그 마디로 넘어간다
+  assert.equal(t.state().lists[0].bars.length,5);
+  assert.match(t.container.querySelector('#sheet-h').textContent,/5마디/);
+  assert.match(t.btn('pbar','1').getAttribute('aria-label'),/다음 마디 만들기/);
+  while(t.state().lists[0].bars.length<8) t.click('pbar','1'); // 최대 마디 수까지
+  assert.equal(t.btn('pbar','1').disabled,true,'최대 마디에서는 더 못 만든다');
 });
 
 test('코드 고쳐 쓰기·지우기: 창에서 코드를 고르면 불러와지고 ↺ 로 바꾸고 삭제로 비운다',()=>{

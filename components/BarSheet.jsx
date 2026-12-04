@@ -2,7 +2,7 @@
 // 마디 창: 탭 악보에서 마디를 누르면 뜬다. 그 마디의 코드·멜로디를 보고, 코드 폼이나 지판 음을 골라 넣고, 고치고, 지운다.
 // 좁은 화면에서는 아래에서 올라오는 시트, 넓은 화면에서는 가운데 창. Esc·바깥 누르기·✕로 닫는다.
 import {useEffect,useRef} from 'react';
-import {MAX_CHORDS,MAX_NOTES,barIsEmpty} from '../lib/settings.js';
+import {MAX_CHORDS,MAX_NOTES,MAX_PROG,barIsEmpty} from '../lib/settings.js';
 import {useGuide} from './GuideProvider.jsx';
 import {Chip} from './ui.jsx';
 import ChordFinder from './ChordFinder.jsx';
@@ -40,7 +40,8 @@ export default function BarSheet({onClose}){
         <header className="sheethead">
           <button type="button" className="chip step" data-k="pbar" data-v="-1" aria-label="이전 마디" disabled={bi<=0} onClick={()=>g.selectBar(bi-1)}>◀</button>
           <h2 id="sheet-h"><span>{bi+1}</span>마디</h2>
-          <button type="button" className="chip step" data-k="pbar" data-v="1" aria-label="다음 마디" disabled={bi>=bars.length-1} onClick={()=>g.selectBar(bi+1)}>▶</button>
+          <button type="button" className="chip step" data-k="pbar" data-v="1" aria-label={bi>=bars.length-1?'다음 마디 만들기':'다음 마디'} disabled={bi>=bars.length-1&&bars.length>=MAX_PROG}
+            onClick={()=>bi>=bars.length-1?g.addBar():g.selectBar(bi+1)}>▶</button>
           <button type="button" className="chip close" data-k="pclose" data-v="" aria-label="닫기" onClick={onClose}>✕</button>
         </header>
 
