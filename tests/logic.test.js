@@ -181,7 +181,7 @@ console.log('모든 검사 통과');
   A.deepEqual(S.decodeBars('_~_'),[],'아무것도 없으면 무시');
   A.deepEqual(S.decodeBars('0-nope-1.2.3.4.5.6'),[],'없는 코드 종류');
   A.deepEqual(S.decodeBars('0-maj-1.2.3'),[],'줄 수가 맞지 않음');
-  A.equal(S.decodeBars(Array(12).fill('0-maj-x.3.2.0.1.0').join('~')).length,8,'최대 8마디');
+  A.equal(S.decodeBars(Array(20).fill('0-maj-x.3.2.0.1.0').join('~')).length,16,'최대 16마디');
   A.equal(S.decodeBars(Array(7).fill('0-maj-x.3.2.0.1.0').join(','))[0].chords.length,S.MAX_CHORDS,'한 마디 코드는 최대 4개');
   // 범위를 벗어난 멜로디 음은 버리고, 멜로디는 최대 8개
   A.deepEqual(S.decodeBars('0-maj-x.3.2.0.1.0|6.0,0.99,0.3')[0].notes,[{s:0,f:3}]);

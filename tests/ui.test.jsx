@@ -227,7 +227,7 @@ test('코드 넣기: 창의 마디에 코드가 차례로 더해지고(최대 4�
   assert.equal(t.state().lists[0].bars.length,5);
   assert.match(t.container.querySelector('#sheet-h').textContent,/5마디/);
   assert.match(t.btn('pbar','1').getAttribute('aria-label'),/다음 마디 만들기/);
-  while(t.state().lists[0].bars.length<8) t.click('pbar','1'); // 최대 마디 수까지
+  while(t.state().lists[0].bars.length<16) t.click('pbar','1'); // 최대 마디 수까지
   assert.equal(t.btn('pbar','1').disabled,true,'최대 마디에서는 더 못 만든다');
 });
 
@@ -317,19 +317,19 @@ test('멜로디 표시·순서: 창에서 음에 순서 번호가 붙고, 앞·�
   assert.equal(noteCell(t,1,3).querySelector('.ord'),null);
 });
 
-test('마디 추가: 하단 + 로 8마디까지(두 줄), 저장·복원',()=>{
+test('마디 추가: 하단 + 로 16마디까지(네 줄), 저장·복원',()=>{
   const t=boot(null,'prog');
-  for(let i=0;i<4;i++) fireEvent.click(t.container.querySelector('button[data-k="padd"]'));
-  assert.equal(tabBars(t).length,8);
-  assert.equal(t.container.querySelectorAll('.tab .tabline').length,2,'4마디씩 두 줄');
-  assert.equal(t.container.querySelector('button[data-k="padd"]'),null,'8마디가 최대');
-  openBar(t,7); addFirst(t);
-  assert.equal(chordNames(t)[7][0],'Am');
+  for(let i=0;i<12;i++) fireEvent.click(t.container.querySelector('button[data-k="padd"]'));
+  assert.equal(tabBars(t).length,16);
+  assert.equal(t.container.querySelectorAll('.tab .tabline').length,4,'4마디씩 네 줄');
+  assert.equal(t.container.querySelector('button[data-k="padd"]'),null,'16마디가 최대');
+  openBar(t,15); addFirst(t);
+  assert.equal(chordNames(t)[15][0],'Am');
   const raw=JSON.stringify(t.state());
   cleanup();
   const b=boot(raw,'prog');
-  assert.equal(tabBars(b).length,8);
-  assert.equal(chordNames(b)[7][0],'Am');
+  assert.equal(tabBars(b).length,16);
+  assert.equal(chordNames(b)[15][0],'Am');
   // 5마디만 있으면 둘째 줄은 마디 하나와 빈자리 셋 (마디 폭이 늘어나지 않게)
   cleanup();
   const c=boot({lists:[{title:'x',bars:Array.from({length:5},()=>({chords:[],notes:[]}))}],cur:0},'prog');
@@ -378,7 +378,7 @@ test('진행 페이지에서 아무렇게나 눌러도 칸 선택이 어긋나�
     const list=[...t.container.querySelectorAll(ks.map(k=>`button[data-k="${k}"]`).join(','))].filter(b=>!b.disabled);
     fireEvent.click(list[rnd(list.length)]);
     const s=barsOf(t);
-    assert.ok(s.length>=4&&s.length<=8);
+    assert.ok(s.length>=4&&s.length<=16);
     assert.ok(s.every(b=>b.chords.length<=4&&b.notes.length<=8&&!('div' in b)),`${i}번째 클릭 후 마디 모양`);
     assert.equal(t.container.querySelectorAll('.sheet .slot[aria-pressed="true"],.sheet .mnote[aria-pressed="true"]').length<=1,true);
     assert.deepEqual(chordNames(t).map(x=>x.length),s.map(b=>b.chords.length),'탭 악보가 데이터와 같다');
